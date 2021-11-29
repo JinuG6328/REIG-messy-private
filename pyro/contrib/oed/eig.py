@@ -843,8 +843,14 @@ def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
         model_trace = poutine.trace(modelp).get_trace(reexpanded_design)
         model_trace.compute_log_prob()
 
+        import pdb
+        pdb.set_trace()
+        # posterior
         terms = -sum(guide_trace.nodes[l]["log_prob"] for l in target_labels)
+        
+        # prior
         terms += sum(model_trace.nodes[l]["log_prob"] for l in target_labels)
+        # likelihood
         terms += sum(model_trace.nodes[l]["log_prob"] for l in observation_labels)
         terms = -terms.logsumexp(0) + math.log(M)
 
@@ -854,6 +860,11 @@ def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
             terms += sum(trace.nodes[l]["log_prob"] for l in observation_labels)
 
         return _safe_mean_terms(terms)
+
+    def lambda_cal(theta_y_dict, guide_trace, model_trace, epsilon=0.1):
+        #(1 + \lambda)E_{p(\theta)} \frac{p(\theta|y,\xi)}{p(\theta)}^{\frac{\lambda}{1+\lambda}} + \lambda\epsilon
+        terms = sum(torch.exp(guide_trace.nodes[l]["log_prob"]-model_trace.nodes[l]["log_prob"]) for l in target_labels)
+        return terms
 
     return loss_fn
 

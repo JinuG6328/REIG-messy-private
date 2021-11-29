@@ -597,8 +597,6 @@ CASES = [
     # )
 ]
 
-import pdb
-pdb.set_trace()
 def main(case_tags, estimator_tags, num_runs, num_parallel, experiment_name, seed):
     output_dir = "./run_outputs/eig_benchmark/"
     if not experiment_name:
@@ -661,8 +659,6 @@ def main(case_tags, estimator_tags, num_runs, num_parallel, experiment_name, see
                     }
 
                     for key, value in list(kwargs.items()):
-                        import pdb
-                        pdb.set_trace()
                         if isinstance(value, tuple):
                             param_func, param_params = value
                             # Communicate some size attributes to the guide
@@ -674,7 +670,8 @@ def main(case_tags, estimator_tags, num_runs, num_parallel, experiment_name, see
                             kwargs[key] = param_func(**param_params)
                         else:
                             results["estimator_params"][key] = value
-
+                    import pdb
+                    pdb.set_trace()
                     t = time.time()
                     eig_surface = estimator.method(model, expanded_design,
                                                    case.observation_label,
