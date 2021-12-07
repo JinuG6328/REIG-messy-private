@@ -9,6 +9,11 @@ from pyro.contrib.oed.search import Search
 from pyro.infer import EmpiricalMarginal, Importance, SVI
 from pyro.util import torch_isnan, torch_isinf
 from pyro.contrib.util import lexpand
+from pyro.optim import optim
+# from autograd_minimize import minimize
+from torchmin import minimize
+# from scipy.optimize import minimize
+import numpy as np
 
 __all__ = [
     "laplace_eig",
@@ -845,6 +850,20 @@ def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
 
         import pdb
         pdb.set_trace()
+        
+        # intmed = guide_trace.nodes['w']["log_prob"].detach().numpy() - model_trace.nodes['w']["log_prob"].detach().numpy()
+        intmed = guide_trace.nodes['w']["log_prob"].detach() - model_trace.nodes['w']["log_prob"].detach()
+        
+        result_tc = lambda_cal_curry_torch(intmed, 0.1)
+        pdb.set_trace()
+
+        import scipy as sc
+        lam = np.array(2)
+        intmed = intmed.numpy()
+        intmed = intmed.reshape(10,11)
+        result = sc.optimize.minimize(lambda_scipy_cal, lam, args=(intmed[0], 0.1))
+        
+        pdb.set_trace()
         # posterior
         terms = -sum(guide_trace.nodes[l]["log_prob"] for l in target_labels)
         
@@ -861,13 +880,32 @@ def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
 
         return _safe_mean_terms(terms)
 
-    def lambda_cal(theta_y_dict, guide_trace, model_trace, epsilon=0.1):
-        #(1 + \lambda)E_{p(\theta)} \frac{p(\theta|y,\xi)}{p(\theta)}^{\frac{\lambda}{1+\lambda}} + \lambda\epsilon
-        terms = sum(torch.exp(guide_trace.nodes[l]["log_prob"]-model_trace.nodes[l]["log_prob"]) for l in target_labels)
-        return terms
-
     return loss_fn
 
+# define the function with args
+def lambda_scipy_cal (lam, intmed, epsilon):
+    intmed = np.exp(intmed)
+    return lam * epsilon + np.sum(np.power(intmed, -lam))
+
+# define the function with currying
+def lambda_cal_curry(intmed, epsilon):
+    intmed = np.exp(intmed)
+    intmed = intmed.reshape(10,11)
+    def lambda_scipy_curry(lam):
+        return lam* epsilon + np.sum(np.power(intmed, -lam)) 
+    lam = np.array(2)
+    result = minimize(lambda_scipy_curry, lam)
+    return result 
+
+# define the function with currying and pytorch minimize
+def lambda_cal_curry_torch(intmed, epsilon):
+    intmed = torch.exp(intmed)
+    intmed = intmed.reshape(10,11)
+    def lambda_scipy_curry(lam):
+        return lam* epsilon + torch.sum(torch.pow(intmed[0], -lam)) 
+    lam = torch.tensor(2.)
+    result = minimize(lambda_scipy_curry, lam, method='newton-cg')
+    return result 
 
 def elbo(model, guide, data, observation_labels, target_labels):
 

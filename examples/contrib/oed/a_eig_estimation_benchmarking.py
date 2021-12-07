@@ -694,7 +694,7 @@ if __name__ == "__main__":
     parser.add_argument("--case-tags", nargs="?", default="*", type=str)
     parser.add_argument("--estimator-tags", nargs="?", default="*", type=str)
     parser.add_argument("--num-runs", nargs="?", default=1, type=int)
-    parser.add_argument("--num-parallel", nargs="?", default=5, type=int)
+    parser.add_argument("--num-parallel", nargs="?", default=1, type=int)
     parser.add_argument("--name", nargs="?", default="", type=str)
     parser.add_argument("--seed", nargs="?", default=-1, type=int)
     args = parser.parse_args()
