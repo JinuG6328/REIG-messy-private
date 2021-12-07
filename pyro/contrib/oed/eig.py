@@ -282,9 +282,18 @@ def nmc_eig(model, design, observation_labels, target_labels=None,
     marginal_lp = sum(retrace.nodes[l]["log_prob"] for l in observation_labels).logsumexp(0) \
         - math.log(M)
 
+
     terms = conditional_lp - marginal_lp
     nonnan = (~torch.isnan(terms)).sum(0).type_as(terms)
     terms[torch.isnan(terms)] = 0.
+
+
+    import pdb
+    pdb.set_trace()
+    
+    marginal_lp_eps = sum(retrace.nodes[l]["log_prob"] for l in observation_labels).logsumexp(0) \
+        - math.log(M)    
+    # result = lam * epsilon + 
     return terms.sum(0)/nonnan
 
 
@@ -851,7 +860,6 @@ def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
         import pdb
         pdb.set_trace()
         
-        # intmed = guide_trace.nodes['w']["log_prob"].detach().numpy() - model_trace.nodes['w']["log_prob"].detach().numpy()
         intmed = guide_trace.nodes['w']["log_prob"].detach() - model_trace.nodes['w']["log_prob"].detach()
         
         result_tc = lambda_cal_curry_torch(intmed, 0.1)
