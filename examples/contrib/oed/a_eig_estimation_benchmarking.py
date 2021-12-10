@@ -138,49 +138,49 @@ CASES = [
     #############################################################################################################
     # Normal inverse gamma, with AB testing
     #############################################################################################################
-    Case(
-        "Normal inverse gamma model, information on w, tau",
-        (normal_inverse_gamma_linear_model, {"coef_means": torch.tensor(0.),
-                                             "coef_sqrtlambdas": torch.tensor([.1, .55]),
-                                             "alpha": torch.tensor(3.),
-                                             "beta": torch.tensor(3.)}),
-        AB_test_11d_10n_2p,
-        "y",
-        ["w", "tau"],
-        [
-            (nmc, {"N": 132*132, "M": 132}),
-            # (posterior_mc,
-            #  {"num_samples": 10, "num_steps": 1400, "final_num_samples": 500,
-            #   "guide": (NormalInverseGammaPosteriorGuide, {"mf": True, "correct_gamma": False, "alpha_init": 1.,
-            #                                                "b0_init": 1., "regressor_init": -3.,
-            #                                                "scale_tril_init": torch.tensor([[10., 0.], [0., 1/.55]])}),
-            #   "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),
-            (vnmc,
-             {"num_samples": [10, 2], "num_steps": 1000, "final_num_samples": [500, 2],
-              "guide": (NormalInverseGammaPosteriorGuide, {"mf": True, "correct_gamma": False, "alpha_init": 1.,
-                                                           "b0_init": 1., "regressor_init": -3.,
-                                                           "scale_tril_init": torch.tensor([[10., 0.], [0., 1/.55]])}),
-              "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})})
-            # ,
-            # (marginal,
-            #  {"num_samples": 10, "num_steps": 2200, "final_num_samples": 500,
-            #   "guide": (NormalMarginalGuide, {"mu_init": 0., "sigma_init": 3.}),
-            #   "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),
-            # (lfire,
-            #  {"num_theta_samples": 20, "num_y_samples": 2, "num_steps": 500, "final_num_samples": 100,
-            #   "classifier": (LinearModelClassifier, {"scale_tril_init": 1/3., "ntheta": 20}),
-            #   "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),
-            # (laplace,
-            #  {"num_steps": 500,
-            #   "optim": (optim.Adam, {"optim_args": {"lr": 0.05}}),
-            #   "loss": TraceEnum_ELBO(max_plate_nesting=2).differentiable_loss,
-            #   "guide": (LinearModelLaplaceGuide, {"tau_label": "tau", "init_value": 1.0}),
-            #   "final_num_samples": 10}),
-            , (truth_nigam, {})
-            # ,
-        ],
-        ["nigam", "ground_truth", "no_re", "explicit_grid"]
-    ),
+    # Case(
+    #     "Normal inverse gamma model, information on w, tau",
+    #     (normal_inverse_gamma_linear_model, {"coef_means": torch.tensor(0.),
+    #                                          "coef_sqrtlambdas": torch.tensor([.1, .55]),
+    #                                          "alpha": torch.tensor(3.),
+    #                                          "beta": torch.tensor(3.)}),
+    #     AB_test_11d_10n_2p,
+    #     "y",
+    #     ["w", "tau"],
+    #     [
+    #         (nmc, {"N": 132*132, "M": 132}),
+    #         # (posterior_mc,
+    #         #  {"num_samples": 10, "num_steps": 1400, "final_num_samples": 500,
+    #         #   "guide": (NormalInverseGammaPosteriorGuide, {"mf": True, "correct_gamma": False, "alpha_init": 1.,
+    #         #                                                "b0_init": 1., "regressor_init": -3.,
+    #         #                                                "scale_tril_init": torch.tensor([[10., 0.], [0., 1/.55]])}),
+    #         #   "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),
+    #         (vnmc,
+    #          {"num_samples": [10, 2], "num_steps": 1000, "final_num_samples": [500, 2],
+    #           "guide": (NormalInverseGammaPosteriorGuide, {"mf": True, "correct_gamma": False, "alpha_init": 1.,
+    #                                                        "b0_init": 1., "regressor_init": -3.,
+    #                                                        "scale_tril_init": torch.tensor([[10., 0.], [0., 1/.55]])}),
+    #           "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})})
+    #         # ,
+    #         # (marginal,
+    #         #  {"num_samples": 10, "num_steps": 2200, "final_num_samples": 500,
+    #         #   "guide": (NormalMarginalGuide, {"mu_init": 0., "sigma_init": 3.}),
+    #         #   "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),
+    #         # (lfire,
+    #         #  {"num_theta_samples": 20, "num_y_samples": 2, "num_steps": 500, "final_num_samples": 100,
+    #         #   "classifier": (LinearModelClassifier, {"scale_tril_init": 1/3., "ntheta": 20}),
+    #         #   "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),
+    #         # (laplace,
+    #         #  {"num_steps": 500,
+    #         #   "optim": (optim.Adam, {"optim_args": {"lr": 0.05}}),
+    #         #   "loss": TraceEnum_ELBO(max_plate_nesting=2).differentiable_loss,
+    #         #   "guide": (LinearModelLaplaceGuide, {"tau_label": "tau", "init_value": 1.0}),
+    #         #   "final_num_samples": 10}),
+    #         , (truth_nigam, {})
+    #         # ,
+    #     ],
+    #     ["nigam", "ground_truth", "no_re", "explicit_grid"]
+    # ),
     # Case(
     #     "Normal inverse gamma model, information on w only",
     #     (normal_inverse_gamma_linear_model, {"coef_means": torch.tensor(0.),
@@ -221,15 +221,12 @@ CASES = [
         "w",
         [   
             (nmc, {"N": 132*132, "M": 132}),         
-            (vnmc,
-             {"num_samples": [10, 1], "num_steps": 1400, "final_num_samples": [500, 1],
-              "guide": (LinearModelPosteriorGuide, {"regressor_init": -3.,
-                                                    "scale_tril_init": torch.tensor([[10., 0.], [0., 1/.55]])}),
-              "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),
-            # (marginal,
-            #  {"num_samples": 10, "num_steps": 1800, "final_num_samples": 500,
-            #   "guide": (NormalMarginalGuide, {"mu_init": 0., "sigma_init": 3.}),
+            # (vnmc,
+            #  {"num_samples": [10, 1], "num_steps": 1400, "final_num_samples": [500, 1],
+            #   "guide": (LinearModelPosteriorGuide, {"regressor_init": -3.,
+            #                                         "scale_tril_init": torch.tensor([[10., 0.], [0., 1/.55]])}),
             #   "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),
+            # (nmc, {"N": 132*132, "M": 132, "robust": True}),
             
             # (lfire,
             #  {"num_theta_samples": 6, "num_y_samples": 1, "num_steps": 1200, "final_num_samples": 100,
@@ -622,8 +619,8 @@ def main(case_tags, estimator_tags, num_runs, num_parallel, experiment_name, see
         cases = [c for c in CASES if all(tag in c.tags for tag in case_tags)]
     for case in cases:
         # Create the model in a way that allows us to pickle its params
-        import pdb
-        pdb.set_trace()
+        # import pdb
+        # pdb.set_trace()
         model_func, model_params = case.model
         model = model_func(**model_params)
         for estimator, kwargs, *others in case.estimator_argslist:
@@ -671,8 +668,8 @@ def main(case_tags, estimator_tags, num_runs, num_parallel, experiment_name, see
                             kwargs[key] = param_func(**param_params)
                         else:
                             results["estimator_params"][key] = value
-                    import pdb
-                    pdb.set_trace()
+                    # import pdb
+                    # pdb.set_trace()
                     t = time.time()
                     eig_surface = estimator.method(model, expanded_design,
                                                    case.observation_label,

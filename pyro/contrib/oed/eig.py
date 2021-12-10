@@ -11,9 +11,10 @@ from pyro.util import torch_isnan, torch_isinf
 from pyro.contrib.util import lexpand
 from pyro.optim import optim
 # from autograd_minimize import minimize
-from torchmin import minimize
-# from scipy.optimize import minimize
+# from torchmin import minimize
+from scipy.optimize import minimize
 import numpy as np
+import matplotlib.pyplot as plt
 
 __all__ = [
     "laplace_eig",
@@ -191,7 +192,7 @@ def _vi_ape(model, design, observation_labels, target_labels, vi_parameters, is_
 
 
 def nmc_eig(model, design, observation_labels, target_labels=None,
-            N=100, M=10, M_prime=None, independent_priors=False, N_seq=1):
+            N=100, M=10, M_prime=None, independent_priors=False, N_seq=1, robust = False):
     """
    Nested Monte Carlo estimate of the expected information
     gain (EIG). The estimate is, when there are not any random effects,
@@ -234,7 +235,7 @@ def nmc_eig(model, design, observation_labels, target_labels=None,
         s = 0.
         for i in range(N_seq):
             s += nmc_eig(model, design, observation_labels, target_labels, N=N, M=M, M_prime=M_prime,
-                         independent_priors=independent_priors, N_seq=1)
+                         independent_priors=independent_priors, N_seq=1, robust=robust)
         return s / N_seq
 
     if isinstance(observation_labels, str):  # list of strings instead of strings
@@ -270,7 +271,7 @@ def nmc_eig(model, design, observation_labels, target_labels=None,
         # This assumes that y are independent conditional on theta
         # Furthermore assume that there are no other variables besides theta
         conditional_lp = sum(trace.nodes[l]["log_prob"] for l in observation_labels)
-
+    
     y_dict = {l: lexpand(trace.nodes[l]["value"], M) for l in observation_labels}
     # Resample M values of theta and compute conditional probabilities
     conditional_model = pyro.condition(model, data=y_dict)
@@ -285,14 +286,92 @@ def nmc_eig(model, design, observation_labels, target_labels=None,
     terms = conditional_lp - marginal_lp
     nonnan = (~torch.isnan(terms)).sum(0).type_as(terms)
     terms[torch.isnan(terms)] = 0.
+    original_result = terms.sum(0)/nonnan
 
-    import pdb
-    pdb.set_trace()
+    # if robust == False:
+        # return original_result
     
-    marginal_lp_eps = sum(retrace.nodes[l]["log_prob"] for l in observation_labels).logsumexp(0) \
-        - math.log(M)    
-    # result = lam * epsilon + 
-    return terms.sum(0)/nonnan
+    # else:
+    intmed = conditional_lp.detach() - marginal_lp.detach()
+    intmed = intmed.reshape(17424,11)
+    
+    result_01 = []
+    result_01_whole = []
+    for i in range(len(intmed[0])):
+        # result.append(lambda_cal_torch(intmed[:,i], 0.01))
+        opt_result = lambda_cal_scipy(intmed[:,i], 0.1)
+        result_01_whole.append(opt_result)
+        result_01.append(opt_result.fun[0])
+    result_01 = torch.tensor(result_01).reshape(1,11)
+
+
+    result_001 = []
+    result_001_whole = []
+    for i in range(len(intmed[0])):
+        # result.append(lambda_cal_torch(intmed[:,i], 0.01))
+        opt_result = lambda_cal_scipy(intmed[:,i], 0.01)
+        result_001_whole.append(opt_result)
+        result_001.append(opt_result.fun[0])
+    result_001 = torch.tensor(result_001).reshape(1,11)
+
+    result_0001 =[]
+    result_0001_whole = []
+    for i in range(len(intmed[0])):
+        # result.append(lambda_cal_torch(intmed[:,i], 0.01))
+        opt_result = lambda_cal_scipy(intmed[:,i], 0.001)
+        result_0001_whole.append(opt_result)
+        result_0001.append(opt_result.fun[0])
+    result_0001 = torch.tensor(result_0001).reshape(1,11)
+
+    result_00001 =[]
+    result_00001_whole = []
+    for i in range(len(intmed[0])):
+        # result.append(lambda_cal_torch(intmed[:,i], 0.01))
+        opt_result = lambda_cal_scipy(intmed[:,i], 0.0001)
+        result_00001_whole.append(opt_result)
+        result_00001.append(opt_result.fun[0])
+    result_00001 = torch.tensor(result_0001).reshape(1,11)
+    
+    true_result = torch.tensor([[1.7640, 4.0205, 4.3078, 4.4455, 4.5153, 4.5402, 4.5267, 4.4715, 4.3578,
+         4.1317, 3.4544]])
+    import pdb 
+    pdb.set_trace()   
+
+    plt.plot(true_result[0], 'r', label = 'true')
+    plt.plot(original_result[0], 'g', label = 'nmc_eig')
+    plt.plot(result_01[0], 'b', label = 'robust 0.1')
+    plt.plot(result_001[0], 'm', label = 'robust 0.01')
+    plt.plot(result_0001[0], 'k', label = 'robust 0.001')
+    plt.plot(result_00001[0], 'c', label = 'robust 0.0001')
+    plt.legend(loc = 'upper right')
+    plt.show()
+
+    pdb.set_trace()
+    # return terms.sum(0)/nonnan
+    return torch.tensor(result).reshape(1,11)
+
+def lambda_cal_torch(intmed, epsilon):
+    def lambda_scipy_curry(lam):
+        return lam* epsilon + lam*torch.log(torch.sum(torch.exp(intmed + 1./lam))/len(intmed))
+        return lam* epsilon + lam*torch.log(torch.sum(torch.pow(torch.exp(intmed), 1./lam))/len(intmed))
+
+    lam = torch.tensor(2.)
+    result = minimize(lambda_scipy_curry, lam, method='l-bfgs')
+    return result 
+
+def lambda_cal_scipy(intmed, epsilon):
+    intmed = intmed.numpy()
+    intmed = clean_list(intmed)
+    def lambda_scipy_curry(lam):
+        return lam* epsilon + lam*np.log(np.sum(np.power(np.exp(intmed),1/lam))/len(intmed))
+    lam = np.array(2)
+    bnds = ((0,10),)
+    result = minimize(lambda_scipy_curry, lam, method='SLSQP', bounds = bnds)
+    return result 
+
+def clean_list(intmed):
+    intmed2 = [value for value in intmed if value <= 20]
+    return intmed2
 
 def nmc_eig_orig(model, design, observation_labels, target_labels=None,
             N=100, M=10, M_prime=None, independent_priors=False, N_seq=1):
@@ -386,6 +465,9 @@ def nmc_eig_orig(model, design, observation_labels, target_labels=None,
     marginal_lp = sum(retrace.nodes[l]["log_prob"] for l in observation_labels).logsumexp(0) \
         - math.log(M)
 
+
+    import pdb
+    pdb.set_trace
 
     terms = conditional_lp - marginal_lp
     nonnan = (~torch.isnan(terms)).sum(0).type_as(terms)
@@ -953,21 +1035,21 @@ def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
         model_trace = poutine.trace(modelp).get_trace(reexpanded_design)
         model_trace.compute_log_prob()
 
-        import pdb
-        pdb.set_trace()
+        # # import pdb
+        # # pdb.set_trace()
         
-        intmed = guide_trace.nodes['w']["log_prob"].detach() - model_trace.nodes['w']["log_prob"].detach()
+        # intmed = guide_trace.nodes['w']["log_prob"].detach() - model_trace.nodes['w']["log_prob"].detach()
         
-        result_tc = lambda_cal_curry_torch(intmed, 0.1)
-        pdb.set_trace()
+        # result_tc = lambda_cal_curry_torch(intmed, 0.1)
+        # # pdb.set_trace()
 
-        import scipy as sc
-        lam = np.array(2)
-        intmed = intmed.numpy()
-        intmed = intmed.reshape(10,11)
-        result = sc.optimize.minimize(lambda_scipy_cal, lam, args=(intmed[0], 0.1))
+        # import scipy as sc
+        # lam = np.array(2)
+        # intmed = intmed.numpy()
+        # intmed = intmed.reshape(10,11)
+        # result = sc.optimize.minimize(lambda_scipy_cal, lam, args=(intmed[0], 0.1))
         
-        pdb.set_trace()
+        # # pdb.set_trace()
         # posterior
         terms = -sum(guide_trace.nodes[l]["log_prob"] for l in target_labels)
         
