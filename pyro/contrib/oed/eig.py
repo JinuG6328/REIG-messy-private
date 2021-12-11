@@ -11,8 +11,8 @@ from pyro.util import torch_isnan, torch_isinf
 from pyro.contrib.util import lexpand
 from pyro.optim import optim
 # from autograd_minimize import minimize
-# from torchmin import minimize
-from scipy.optimize import minimize
+from torchmin import minimize
+# from scipy.optimize import minimize
 import numpy as np
 import matplotlib.pyplot as plt
 
@@ -298,38 +298,40 @@ def nmc_eig(model, design, observation_labels, target_labels=None,
     result_01 = []
     result_01_whole = []
     for i in range(len(intmed[0])):
-        # result.append(lambda_cal_torch(intmed[:,i], 0.01))
-        opt_result = lambda_cal_scipy(intmed[:,i], 0.1)
+        opt_result = lambda_cal_torch(intmed[:,i], 0.1)
+        # import pdb
+        # pdb.set_trace()
+        # opt_result = lambda_cal_scipy(intmed[:,i], 0.1)
         result_01_whole.append(opt_result)
-        result_01.append(opt_result.fun[0])
+        result_01.append(opt_result.fun)
     result_01 = torch.tensor(result_01).reshape(1,11)
 
 
     result_001 = []
     result_001_whole = []
     for i in range(len(intmed[0])):
-        # result.append(lambda_cal_torch(intmed[:,i], 0.01))
-        opt_result = lambda_cal_scipy(intmed[:,i], 0.01)
+        opt_result = lambda_cal_torch(intmed[:,i], 0.01)
+        # opt_result = lambda_cal_scipy(intmed[:,i], 0.01)
         result_001_whole.append(opt_result)
-        result_001.append(opt_result.fun[0])
+        result_001.append(opt_result.fun)
     result_001 = torch.tensor(result_001).reshape(1,11)
 
     result_0001 =[]
     result_0001_whole = []
     for i in range(len(intmed[0])):
-        # result.append(lambda_cal_torch(intmed[:,i], 0.01))
-        opt_result = lambda_cal_scipy(intmed[:,i], 0.001)
+        opt_result = lambda_cal_torch(intmed[:,i], 0.0000001)
+        # opt_result = lambda_cal_scipy(intmed[:,i], 0.001)
         result_0001_whole.append(opt_result)
-        result_0001.append(opt_result.fun[0])
+        result_0001.append(opt_result.fun)
     result_0001 = torch.tensor(result_0001).reshape(1,11)
 
     result_00001 =[]
     result_00001_whole = []
     for i in range(len(intmed[0])):
-        # result.append(lambda_cal_torch(intmed[:,i], 0.01))
-        opt_result = lambda_cal_scipy(intmed[:,i], 0.0001)
+        opt_result = lambda_cal_torch(intmed[:,i], 0.0000000000001)
+        # opt_result = lambda_cal_scipy(intmed[:,i], 0.0001)
         result_00001_whole.append(opt_result)
-        result_00001.append(opt_result.fun[0])
+        result_00001.append(opt_result.fun)
     result_00001 = torch.tensor(result_0001).reshape(1,11)
     
     true_result = torch.tensor([[1.7640, 4.0205, 4.3078, 4.4455, 4.5153, 4.5402, 4.5267, 4.4715, 4.3578,
@@ -351,10 +353,12 @@ def nmc_eig(model, design, observation_labels, target_labels=None,
     return torch.tensor(result).reshape(1,11)
 
 def lambda_cal_torch(intmed, epsilon):
+    intmed = torch.tensor(clean_list(intmed))
+    # import pdb
+    # pdb.set_trace()
     def lambda_scipy_curry(lam):
-        return lam* epsilon + lam*torch.log(torch.sum(torch.exp(intmed + 1./lam))/len(intmed))
-        return lam* epsilon + lam*torch.log(torch.sum(torch.pow(torch.exp(intmed), 1./lam))/len(intmed))
-
+        # return lam* epsilon + lam*torch.log(torch.sum(torch.exp(intmed + 1./lam))/len(intmed))
+        return lam* epsilon + lam*torch.log(torch.sum(torch.exp(intmed/lam))/len(intmed))
     lam = torch.tensor(2.)
     result = minimize(lambda_scipy_curry, lam, method='l-bfgs')
     return result 
@@ -363,7 +367,7 @@ def lambda_cal_scipy(intmed, epsilon):
     intmed = intmed.numpy()
     intmed = clean_list(intmed)
     def lambda_scipy_curry(lam):
-        return lam* epsilon + lam*np.log(np.sum(np.power(np.exp(intmed),1/lam))/len(intmed))
+        return lam* epsilon + lam*np.log(np.sum(np.exp(intmed/lam))/len(intmed))
     lam = np.array(2)
     bnds = ((0,10),)
     result = minimize(lambda_scipy_curry, lam, method='SLSQP', bounds = bnds)
