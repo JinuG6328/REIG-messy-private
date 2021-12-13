@@ -288,10 +288,6 @@ def nmc_eig(model, design, observation_labels, target_labels=None,
     terms[torch.isnan(terms)] = 0.
     original_result = terms.sum(0)/nonnan
 
-    # if robust == False:
-        # return original_result
-    
-    # else:
     intmed = conditional_lp.detach() - marginal_lp.detach()
     intmed = intmed.reshape(17424,11)
     
@@ -304,46 +300,55 @@ def nmc_eig(model, design, observation_labels, target_labels=None,
         # opt_result = lambda_cal_scipy(intmed[:,i], 0.1)
         result_01_whole.append(opt_result)
         result_01.append(opt_result.fun)
-    result_01 = torch.tensor(result_01).reshape(1,11)
-
+    result_01 = -torch.tensor(result_01).reshape(1,11)
 
     result_001 = []
     result_001_whole = []
     for i in range(len(intmed[0])):
         opt_result = lambda_cal_torch(intmed[:,i], 0.01)
-        # opt_result = lambda_cal_scipy(intmed[:,i], 0.01)
+        # opt_result = lambda_cal_scipy(intmed[:,i], 0.1)
         result_001_whole.append(opt_result)
         result_001.append(opt_result.fun)
-    result_001 = torch.tensor(result_001).reshape(1,11)
+    result_001 = -torch.tensor(result_001).reshape(1,11)
 
     result_0001 =[]
     result_0001_whole = []
     for i in range(len(intmed[0])):
-        opt_result = lambda_cal_torch(intmed[:,i], 0.0000001)
-        # opt_result = lambda_cal_scipy(intmed[:,i], 0.001)
+        opt_result = lambda_cal_torch(intmed[:,i], 0.001)
+        # opt_result = lambda_cal_scipy(intmed[:,i], 0.00)
         result_0001_whole.append(opt_result)
         result_0001.append(opt_result.fun)
-    result_0001 = torch.tensor(result_0001).reshape(1,11)
+    result_0001 = -torch.tensor(result_0001).reshape(1,11)
 
     result_00001 =[]
     result_00001_whole = []
     for i in range(len(intmed[0])):
-        opt_result = lambda_cal_torch(intmed[:,i], 0.0000000000001)
-        # opt_result = lambda_cal_scipy(intmed[:,i], 0.0001)
+        opt_result = lambda_cal_torch(intmed[:,i], 0.0001)
+        # opt_result = lambda_cal_scipy(intmed[:,i], 00001)
         result_00001_whole.append(opt_result)
         result_00001.append(opt_result.fun)
-    result_00001 = torch.tensor(result_0001).reshape(1,11)
-    
+    result_00001 = -torch.tensor(result_00001).reshape(1,11)
+
+    result_0 =[]
+    result_0_whole = []
+    for i in range(len(intmed[0])):
+        opt_result = lambda_cal_torch(intmed[:,i], 0)
+        # opt_result = lambda_cal_scipy(intmed[:,i], 00001)
+        result_0_whole.append(opt_result)
+
+        result_0.append(opt_result)
+
+    result_0 = torch.tensor(result_0)    
+
     true_result = torch.tensor([[1.7640, 4.0205, 4.3078, 4.4455, 4.5153, 4.5402, 4.5267, 4.4715, 4.3578,
          4.1317, 3.4544]])
-    import pdb 
-    pdb.set_trace()   
 
-    plt.plot(true_result[0], 'r', label = 'true')
-    plt.plot(original_result[0], 'g', label = 'nmc_eig')
-    plt.plot(result_01[0], 'b', label = 'robust 0.1')
-    plt.plot(result_001[0], 'm', label = 'robust 0.01')
-    plt.plot(result_0001[0], 'k', label = 'robust 0.001')
+    plt.plot(original_result[0], label = 'nmc_eig')
+    plt.plot(true_result[0], 'r', label = 'true_result')
+    plt.plot(result_0[0], 'm', label = 'epsilon = 0')
+    plt.plot(result_01[0], 'k', label = 'robust 0.1')
+    plt.plot(result_001[0], 'g', label = 'robust 0.01')
+    plt.plot(result_0001[0], 'b', label = 'robust 0.001')
     plt.plot(result_00001[0], 'c', label = 'robust 0.0001')
     plt.legend(loc = 'upper right')
     plt.show()
@@ -354,11 +359,10 @@ def nmc_eig(model, design, observation_labels, target_labels=None,
 
 def lambda_cal_torch(intmed, epsilon):
     intmed = torch.tensor(clean_list(intmed))
-    # import pdb
-    # pdb.set_trace()
+    if epsilon == 0:
+        return torch.mean(intmed)
     def lambda_scipy_curry(lam):
-        # return lam* epsilon + lam*torch.log(torch.sum(torch.exp(intmed + 1./lam))/len(intmed))
-        return lam* epsilon + lam*torch.log(torch.sum(torch.exp(intmed/lam))/len(intmed))
+        return lam* epsilon + lam*torch.log(torch.sum(torch.exp(intmed/lam*-1.))/len(intmed))
     lam = torch.tensor(2.)
     result = minimize(lambda_scipy_curry, lam, method='l-bfgs')
     return result 
@@ -367,18 +371,18 @@ def lambda_cal_scipy(intmed, epsilon):
     intmed = intmed.numpy()
     intmed = clean_list(intmed)
     def lambda_scipy_curry(lam):
-        return lam* epsilon + lam*np.log(np.sum(np.exp(intmed/lam))/len(intmed))
+        return lam* epsilon + lam*np.log(np.sum(np.exp(intmed/lam*-1.))/len(intmed))
     lam = np.array(2)
     bnds = ((0,10),)
     result = minimize(lambda_scipy_curry, lam, method='SLSQP', bounds = bnds)
     return result 
 
 def clean_list(intmed):
-    intmed2 = [value for value in intmed if value <= 20]
+    intmed2 = [value for value in intmed if value <= 150]
     return intmed2
 
 def nmc_eig_orig(model, design, observation_labels, target_labels=None,
-            N=100, M=10, M_prime=None, independent_priors=False, N_seq=1):
+            N=100, M=10, M_prime=None, independent_priors=False, N_seq=1, robust = False):
     """
    Nested Monte Carlo estimate of the expected information
     gain (EIG). The estimate is, when there are not any random effects,
@@ -386,7 +390,7 @@ def nmc_eig_orig(model, design, observation_labels, target_labels=None,
     .. math::
 
         \\frac{1}{N}\\sum_{n=1}^N \\log p(y_n | \\theta_n, d) -
-        \\frac{1}{N}\\sum_{n=1}^N \\log \\left(\\frac{1}{M}\\sum_{m=1}^M p(y_n | \\theta_m, d)\\right)
+        \\frac{1}{N 2sum_{n=1}^N \\log \\left(\\frac{1}{M}\\sum_{m=1}^M p(y_n | \\theta_m, d)\\right)
 
     The estimate is, in the presence of random effects,
 
