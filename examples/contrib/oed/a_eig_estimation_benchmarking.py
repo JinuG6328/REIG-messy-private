@@ -220,7 +220,7 @@ CASES = [
         "y",
         "w",
         [   
-            (nmc, {"N": 132*132, "M": 132}),         
+            # (nmc, {"N": 132*132, "M": 132}),         
             (vnmc,
              {"num_samples": [10, 1], "num_steps": 1400, "final_num_samples": [500, 1],
               "guide": (LinearModelPosteriorGuide, {"regressor_init": -3.,
