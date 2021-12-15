@@ -352,10 +352,10 @@ def nmc_eig(model, design, observation_labels, target_labels=None,
     plt.plot(result_00001[0], 'c', label = 'robust 0.0001')
     plt.legend(loc = 'upper right')
     plt.show()
-
-    pdb.set_trace()
-    # return terms.sum(0)/nonnan
-    return torch.tensor(result).reshape(1,11)
+    # import pdb
+    # pdb.set_trace()
+    return terms.sum(0)/nonnan
+    # return torch.tensor(result).reshape(1,11)
 
 def lambda_cal_torch(intmed, epsilon):
     intmed = torch.tensor(clean_list(intmed))
@@ -1043,8 +1043,8 @@ def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
         model_trace = poutine.trace(modelp).get_trace(reexpanded_design)
         model_trace.compute_log_prob()
 
-        import pdb
-        pdb.set_trace()
+        # import pdb
+        # pdb.set_trace()
         # posterior
         terms = -sum(guide_trace.nodes[l]["log_prob"] for l in target_labels)
         
@@ -1057,72 +1057,72 @@ def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
         # At eval time, add p(y | theta, d) terms
         if evaluation:
             trace.compute_log_prob()
-            marg_y = -terms.detach().reshape(500,11)
-            like_y = trace.nodes['y']["log_prob"].detach().reshape(500,11)
-            intmed = like_y-marg_y
-            vnmc_result = _safe_mean_terms(intmed)[1]
-
             terms += sum(trace.nodes[l]["log_prob"] for l in observation_labels)
 
-            result_001 =[]
-            result_001_whole = []
-            for i in range(len(intmed[0])):
-                opt_result = lambda_cal_torch(intmed[:,i], 0.01)
-                result_001_whole.append(opt_result)
-                result_001.append(opt_result.fun)
-            result_001 = -torch.tensor(result_001).reshape(1,11)
+            # marg_y = -terms.detach().reshape(500,11)
+            # like_y = trace.nodes['y']["log_prob"].detach().reshape(500,11)
+            # intmed = like_y-marg_y
+            # vnmc_result = _safe_mean_terms(intmed)[1]
+            
+            # result_001 =[]
+            # result_001_whole = []
+            # for i in range(len(intmed[0])):
+            #     opt_result = lambda_cal_torch(intmed[:,i], 0.01)
+            #     result_001_whole.append(opt_result)
+            #     result_001.append(opt_result.fun)
+            # result_001 = -torch.tensor(result_001).reshape(1,11)
 
-            result_0001 =[]
-            result_0001_whole = []
-            for i in range(len(intmed[0])):
-                opt_result = lambda_cal_torch(intmed[:,i], 0.001)
-                # opt_result = lambda_cal_scipy(intmed[:,i], 0.00)
-                result_0001_whole.append(opt_result)
-                result_0001.append(opt_result.fun)
-            result_0001 = -torch.tensor(result_0001).reshape(1,11)
+            # result_0001 =[]
+            # result_0001_whole = []
+            # for i in range(len(intmed[0])):
+            #     opt_result = lambda_cal_torch(intmed[:,i], 0.001)
+            #     # opt_result = lambda_cal_scipy(intmed[:,i], 0.00)
+            #     result_0001_whole.append(opt_result)
+            #     result_0001.append(opt_result.fun)
+            # result_0001 = -torch.tensor(result_0001).reshape(1,11)
 
-            result_00001 =[]
-            result_00001_whole = []
-            for i in range(len(intmed[0])):
-                opt_result = lambda_cal_torch(intmed[:,i], 0.0001)
-                # opt_result = lambda_cal_scipy(intmed[:,i], 00001)
-                result_00001_whole.append(opt_result)
-                result_00001.append(opt_result.fun)
-            result_00001 = -torch.tensor(result_00001).reshape(1,11)
+            # result_00001 =[]
+            # result_00001_whole = []
+            # for i in range(len(intmed[0])):
+            #     opt_result = lambda_cal_torch(intmed[:,i], 0.0001)
+            #     # opt_result = lambda_cal_scipy(intmed[:,i], 00001)
+            #     result_00001_whole.append(opt_result)
+            #     result_00001.append(opt_result.fun)
+            # result_00001 = -torch.tensor(result_00001).reshape(1,11)
 
-            result_01 =[]
-            result_01_whole = []
-            for i in range(len(intmed[0])):
-                opt_result = lambda_cal_torch(intmed[:,i], 0.1)
-                # opt_result = lambda_cal_scipy(intmed[:,i], 00001)
-                result_01_whole.append(opt_result)
-                result_01.append(opt_result.fun)
-            result_01 = -torch.tensor(result_01).reshape(1,11)
+            # result_01 =[]
+            # result_01_whole = []
+            # for i in range(len(intmed[0])):
+            #     opt_result = lambda_cal_torch(intmed[:,i], 0.1)
+            #     # opt_result = lambda_cal_scipy(intmed[:,i], 00001)
+            #     result_01_whole.append(opt_result)
+            #     result_01.append(opt_result.fun)
+            # result_01 = -torch.tensor(result_01).reshape(1,11)
 
-            result_0 =[]
-            result_0_whole = []
-            for i in range(len(intmed[0])):
-                opt_result = lambda_cal_torch(intmed[:,i], 0)
-                # opt_result = lambda_cal_scipy(intmed[:,i], 00001)
-                result_0_whole.append(opt_result)
+            # result_0 =[]
+            # result_0_whole = []
+            # for i in range(len(intmed[0])):
+            #     opt_result = lambda_cal_torch(intmed[:,i], 0)
+            #     # opt_result = lambda_cal_scipy(intmed[:,i], 00001)
+            #     result_0_whole.append(opt_result)
 
-                result_0.append(opt_result)
+            #     result_0.append(opt_result)
 
-            result_0 = torch.tensor(result_0)    
+            # result_0 = torch.tensor(result_0)    
 
-            true_result = torch.tensor([[1.7640, 4.0205, 4.3078, 4.4455, 4.5153, 4.5402, 4.5267, 4.4715, 4.3578, 4.1317, 3.4544]])
+            # true_result = torch.tensor([[1.7640, 4.0205, 4.3078, 4.4455, 4.5153, 4.5402, 4.5267, 4.4715, 4.3578, 4.1317, 3.4544]])
 
-            plt.plot(vnmc_result, 'k', label = 'vnmc_eig')
-            plt.plot(true_result[0], 'r', label = 'true_result')
-            plt.plot(result_01[0], 'm', label = 'robust 0.1')
-            plt.plot(result_001[0], 'g', label = 'robust 0.01')
-            plt.plot(result_0001[0], 'b', label = 'robust 0.001')
-            plt.plot(result_00001[0], 'c', label = 'robust 0.0001')
-            # plt.plot(result_0, 'm', label = 'epsilon = 0')
-            plt.legend(loc = 'upper right')
-            import pdb
-            pdb.set_trace()
-            plt.show()
+            # plt.plot(vnmc_result, 'k', label = 'vnmc_eig')
+            # plt.plot(true_result[0], 'r', label = 'true_result')
+            # plt.plot(result_01[0], 'm', label = 'robust 0.1')
+            # plt.plot(result_001[0], 'g', label = 'robust 0.01')
+            # plt.plot(result_0001[0], 'b', label = 'robust 0.001')
+            # plt.plot(result_00001[0], 'c', label = 'robust 0.0001')
+            # # plt.plot(result_0, 'm', label = 'epsilon = 0')
+            # plt.legend(loc = 'upper right')
+            # import pdb
+            # pdb.set_trace()
+            # plt.show()
 
         return _safe_mean_terms(terms)
 
