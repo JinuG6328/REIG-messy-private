@@ -1043,18 +1043,8 @@ def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
         model_trace = poutine.trace(modelp).get_trace(reexpanded_design)
         model_trace.compute_log_prob()
 
-        # # import pdb
-        # # pdb.set_trace()
-        
-        # intmed = guide_trace.nodes['w']["log_prob"].detach() - model_trace.nodes['w']["log_prob"].detach()
-
-        # import scipy as sc
-        # lam = np.array(2)
-        # intmed = intmed.numpy()
-        # intmed = intmed.reshape(10,11)
-        # result = sc.optimize.minimize(lambda_scipy_cal, lam, args=(intmed[0], 0.1))
-        
-        # # pdb.set_trace()
+        import pdb
+        pdb.set_trace()
         # posterior
         terms = -sum(guide_trace.nodes[l]["log_prob"] for l in target_labels)
         
