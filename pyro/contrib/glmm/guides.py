@@ -406,7 +406,7 @@ class SigmoidMarginalGuide(nn.Module):
     def sample_sigmoid(self, label, mu, sigma):
 
             response_dist = dist.CensoredSigmoidNormal(
-                loc=mu, scale=self.softplus(sigma), upper_lim=1.-self.epsilon, lower_lim=self.epsilon
+                loc=mu, scale=self.softplus(sigma), upper_lim=1.-self.epsilon, lower_lim=self.epsilon, validate_args=False
             ).to_event(1)
             pyro.sample(label, response_dist)
 

@@ -158,7 +158,7 @@ def sigmoid_location_model(loc_mean, loc_sd, multiplier, observation_sd, loc_lab
                 sd = observation_sd * torch.sqrt(1. + torch.abs(rvv(design, multiplier)))
             else:
                 sd = observation_sd
-            emission_dist = dist.CensoredSigmoidNormal(mean, sd, 1 - epsilon, epsilon).to_event(1)
+            emission_dist = dist.CensoredSigmoidNormal(mean, sd, 1 - epsilon, epsilon, validate_args=False).to_event(1)
             y = pyro.sample(observation_label, emission_dist)
             return y
 
