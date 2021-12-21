@@ -290,7 +290,9 @@ def nmc_eig(model, design, observation_labels, target_labels=None,
     original_result = terms.sum(0)/nonnan
 
     intmed = conditional_lp.detach() - marginal_lp.detach()
-    intmed = intmed.reshape(17424,11)
+    # import pdb
+    # pdb.set_trace()
+    intmed = intmed.reshape(5625,20)
     
     result_01 = []
     result_01_whole = []
@@ -301,7 +303,7 @@ def nmc_eig(model, design, observation_labels, target_labels=None,
         # opt_result = lambda_cal_scipy(intmed[:,i], 0.1)
         result_01_whole.append(opt_result)
         result_01.append(opt_result.fun)
-    result_01 = -torch.tensor(result_01).reshape(1,11)
+    result_01 = -torch.tensor(result_01).reshape(1,20)
 
     result_001 = []
     result_001_whole = []
@@ -310,7 +312,7 @@ def nmc_eig(model, design, observation_labels, target_labels=None,
         # opt_result = lambda_cal_scipy(intmed[:,i], 0.1)
         result_001_whole.append(opt_result)
         result_001.append(opt_result.fun)
-    result_001 = -torch.tensor(result_001).reshape(1,11)
+    result_001 = -torch.tensor(result_001).reshape(1,20)
 
     result_0001 =[]
     result_0001_whole = []
@@ -368,26 +370,27 @@ def lambda_cal_torch(intmed, epsilon):
     result = minimize(lambda_scipy_curry, lam, method='l-bfgs')
     return result 
 
-def lambda_cal_scipy(intmed, epsilon):
-    intmed = intmed.numpy()
+def lambda_cal_scipy(intmed, epsilon, max_bounds = 1e10):
+    intmed = -intmed.numpy()
     # import pdb
     # pdb.set_trace()
-    intmed = clean_list(intmed)
+    max_intmed = max(intmed)
+    intmed-= max_intmed
     def lambda_scipy_curry(lam):
-        return lam* epsilon + lam*np.log(np.sum(np.exp(intmed/lam*-1.))/len(intmed))
+        return lam* epsilon + lam*max_intmed*np.log(np.sum(np.exp(intmed/lam))/len(intmed))
     lam = np.array(2)
-    bnds = ((0,10),)
-    result = minimize(lambda_scipy_curry, lam, method='SLSQP')
+    bnds = ((1e-32,max_bounds),)
+    result = minimize(lambda_scipy_curry, lam, method='Nelder-Mead', bounds=bnds)
     return result 
 
 def clean_list(intmed):
-    intmed2 = [value for value in intmed if value <= 50 and value >= -20]
+    intmed2 = [value for value in intmed if value <= 50] #and value >= -20]
     return intmed2
 
-def clean_list_max(intmed):
-    max_val = max(intmed)
-    intmed2 = intmed - max_val
-    return max_val, intmed2
+def clean_list_min(intmed):
+    min_val = min(intmed)
+    intmed2 = intmed - min_val
+    return min_val, intmed2
 
 def nmc_eig_orig(model, design, observation_labels, target_labels=None,
             N=100, M=10, M_prime=None, independent_priors=False, N_seq=1, robust = False):
@@ -1065,13 +1068,13 @@ def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
         # At eval time, add p(y | theta, d) terms
         if evaluation:
             trace.compute_log_prob()
-            terms += sum(trace.nodes[l]["log_prob"] for l in observation_labels)
+            # terms += sum(trace.nodes[l]["log_prob"] for l in observation_labels)
 
             # import pdb
             # pdb.set_trace()
-            design_dim = 20
-            marg_y = -terms.detach().reshape(100,design_dim)
-            like_y = trace.nodes['y']["log_prob"].detach().reshape(100,design_dim)
+            design_dim = terms.shape[-1]
+            marg_y = -terms.detach().reshape(N,design_dim)
+            like_y = trace.nodes['y']["log_prob"].detach().reshape(N,design_dim)
             intmed = like_y-marg_y
             vnmc_result = _safe_mean_terms(intmed)[1]
             
@@ -1124,11 +1127,11 @@ def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
             result_0 =[]
             result_0_whole = []
             for i in range(len(intmed[0])):
-                opt_result = lambda_cal_torch(intmed[:,i], 0)
+                opt_result = lambda_cal_scipy(intmed[:,i], 0)
                 # opt_result = lambda_cal_scipy(intmed[:,i], 00001)
                 result_0_whole.append(opt_result)
 
-                result_0.append(opt_result)
+                result_0.append(opt_result.fun)
 
             # result_0 = torch.tensor(result_0)
             result_0 = np.nan_to_num(np.array(result_0))    
@@ -1137,28 +1140,38 @@ def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
 
             plt.plot(vnmc_result, 'k', label = 'vnmc_eig')
             # plt.plot(true_result[0], 'r', label = 'true_result')
-            plt.plot(result_01[0], 'm', label = 'robust 0.1')
-            plt.plot(result_001[0], 'g', label = 'robust 0.01')
-            plt.plot(result_0001[0], 'b', label = 'robust 0.001')
-            plt.plot(result_00001[0], 'c', label = 'robust 0.0001')
-            # plt.plot(result_0, 'm', label = 'epsilon = 0')
+            plt.plot(result_01, 'm', label = 'robust 0.1')
+            plt.plot(result_001, 'g', label = 'robust 0.01')
+            plt.plot(result_0001, 'b', label = 'robust 0.001')
+            plt.plot(result_00001, 'c', label = 'robust 0.0001')
+            # plt.plot(-result_0, 'm', label = 'epsilon = 0')
             plt.legend(loc = 'upper right')
             import pdb
             pdb.set_trace()
-            plt.ylim([-1,20])
             plt.show()
 
         return _safe_mean_terms(terms)
 
     return loss_fn
 
-# # define the function with args
-# def lambda_scipy_cal (lam, intmed, epsilon):
-#     intmed = np.exp(intmed)
-#     return lam * epsilon + np.sum(np.power(intmed, -lam))
+def lambda_cal_scipy(intmed, epsilon, max_bounds = 1e10):
+    intmed = -intmed.numpy()
+    # import pdb
+    # pdb.set_trace()
+    max_intmed = max(intmed)
+    intmed= intmed - max_intmed
+    def lambda_scipy_curry(lam):
+        return lam* epsilon + lam*np.log(np.sum(np.exp(intmed/lam))/len(intmed)) + max_intmed
+    # def lambda_scipy_curry(lam):
+    #     return lam* epsilon + lam*np.log(np.sum(np.exp(intmed/lam))/len(intmed))
+    lam = np.array(1.4)
+    bnds = ((1e-32,max_bounds),)
+    result = minimize(lambda_scipy_curry, lam, method='Nelder-Mead', bounds=bnds)
+    return result 
+
 
 # define the function with currying
-def lambda_cal_curry(intmed, epsilon):
+def lambda_cal_curry(intmed, epsilon, max_bounds = 1e10):
     intmed = np.exp(intmed)
     intmed = intmed.reshape(10,11)
     def lambda_scipy_curry(lam):
@@ -1171,10 +1184,10 @@ def lambda_cal_curry(intmed, epsilon):
 def lambda_cal_curry_torch(intmed, epsilon):
     intmed = torch.exp(intmed)
     intmed = intmed.reshape(10,11)
-    def lambda_scipy_curry(lam):
+    def lambda_torch_curry(lam):
         return lam* epsilon + torch.sum(torch.pow(intmed[0], -lam)) 
     lam = torch.tensor(2.)
-    result = minimize(lambda_scipy_curry, lam, method='newton-cg')
+    result = minimize(lambda_torch_curry, lam, method='newton-cg')
     return result 
 
 def elbo(model, guide, data, observation_labels, target_labels):
