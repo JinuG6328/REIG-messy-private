@@ -1136,7 +1136,11 @@ def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
             # result_0 = torch.tensor(result_0)
             result_0 = np.nan_to_num(np.array(result_0))    
 
+            # # a/btest
             # true_result = torch.tensor([[1.7640, 4.0205, 4.3078, 4.4455, 4.5153, 4.5402, 4.5267, 4.4715, 4.3578, 4.1317, 3.4544]])
+            
+            # # circle
+            # true_result = torch.tensor([[2.3076, 2.2486, 2.0582, 1.6836, 1.0331, 1.0331, 1.6836, 2.0582, 2.2486, 2.3076]])
 
             plt.plot(vnmc_result, 'k', label = 'vnmc_eig')
             # plt.plot(true_result[0], 'r', label = 'true_result')
