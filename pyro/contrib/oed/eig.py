@@ -191,8 +191,176 @@ def _vi_ape(model, design, observation_labels, target_labels, vi_parameters, is_
 
     return loss
 
-
 def nmc_eig(model, design, observation_labels, target_labels=None,
+            N1=10, N2 = 10, M=10, M_prime=None, independent_priors=False, N_seq=1, robust = False):
+    """
+   Nested Monte Carlo estimate of the expected information
+    gain (EIG). The estimate is, when there are not any random effects,
+
+    .. math::
+
+        \\frac{1}{N}\\sum_{n=1}^N \\log p(y_n | \\theta_n, d) -
+        \\frac{1}{N}\\sum_{n=1}^N \\log \\left(\\frac{1}{M}\\sum_{m=1}^M p(y_n | \\theta_m, d)\\right)
+
+    The estimate is, in the presence of random effects,
+
+    .. math::
+
+        \\frac{1}{N}\\sum_{n=1}^N  \\log \\left(\\frac{1}{M'}\\sum_{m=1}^{M'}
+        p(y_n | \\theta_n, \\widetilde{\\theta}_{nm}, d)\\right)-
+        \\frac{1}{N}\\sum_{n=1}^N \\log \\left(\\frac{1}{M}\\sum_{m=1}^{M}
+        p(y_n | \\theta_m, \\widetilde{\\theta}_{m}, d)\\right)
+
+    The latter form is used when `M_prime != None`.
+
+    :param function model: A pyro model accepting `design` as only argument.
+    :param torch.Tensor design: Tensor representation of design
+    :param list observation_labels: A subset of the sample sites
+        present in `model`. These sites are regarded as future observations
+        and other sites are regarded as latent variables over which a
+        posterior is to be inferred.
+    :param list target_labels: A subset of the sample sites over which the posterior
+        entropy is to be measured.
+    :param int N: Number of outer expectation samples.
+    :param int M: Number of inner expectation samples for `p(y|d)`.
+    :param int M_prime: Number of samples for `p(y | theta, d)` if required.
+    :param bool independent_priors: Only used when `M_prime` is not `None`. Indicates whether the prior distributions
+        for the target variables and the nuisance variables are independent. In this case, it is not necessary to
+        sample the targets conditional on the nuisance variables.
+    :return: EIG estimate
+    :rtype: `torch.Tensor`
+    """
+
+    if N_seq > 1:
+        s = 0.
+        for i in range(N_seq):
+            s += nmc_eig(model, design, observation_labels, target_labels, N1=N1,N2=N2, M=M, M_prime=M_prime,
+                         independent_priors=independent_priors, N_seq=1, robust=robust)
+        return s / N_seq
+
+    if isinstance(observation_labels, str):  # list of strings instead of strings
+        observation_labels = [observation_labels]
+    if isinstance(target_labels, str):
+        target_labels = [target_labels]
+
+    # Take N samples of the model
+    expanded_design = lexpand(design, N1)  # N copies of the model
+    expanded_design2 = lexpand(expanded_design, N2)  # N copies of the model
+    trace = poutine.trace(model).get_trace(expanded_design2)
+    trace.compute_log_prob()
+
+    if M_prime is not None:
+        y_dict = {l: lexpand(trace.nodes[l]["value"], M_prime) for l in observation_labels}
+        theta_dict = {l: lexpand(trace.nodes[l]["value"], M_prime) for l in target_labels}
+        theta_dict.update(y_dict)
+        # Resample M values of u and compute conditional probabilities
+        # WARNING: currently the use of condition does not actually sample
+        # the conditional distribution!
+        # We need to use some importance weighting
+        conditional_model = pyro.condition(model, data=theta_dict)
+        if independent_priors:
+            reexpanded_design = lexpand(design, M_prime, 1)
+        else:
+            # Not acceptable to use (M_prime, 1) here - other variables may occur after
+            # theta, so need to be sampled conditional upon it
+            reexpanded_design = lexpand(design, M_prime, N)
+        retrace = poutine.trace(conditional_model).get_trace(reexpanded_design)
+        retrace.compute_log_prob()
+        conditional_lp = sum(retrace.nodes[l]["log_prob"] for l in observation_labels).logsumexp(0) \
+            - math.log(M_prime)
+    else:
+        # This assumes that y are independent conditional on theta
+        # Furthermore assume that there are no other variables besides theta
+        conditional_lp = sum(trace.nodes[l]["log_prob"] for l in observation_labels)
+    
+    y_dict = {l: lexpand(trace.nodes[l]["value"], M) for l in observation_labels}
+    # Resample M values of theta and compute conditional probabilities
+    conditional_model = pyro.condition(model, data=y_dict)
+    # Using (M, 1) instead of (M, N) - acceptable to re-use thetas between ys because
+    # theta comes before y in graphical model
+    reexpanded_design = lexpand(design, M, 1)  # sample M theta
+    retrace = poutine.trace(conditional_model).get_trace(reexpanded_design)
+    retrace.compute_log_prob()
+    marginal_lp = sum(retrace.nodes[l]["log_prob"] for l in observation_labels).logsumexp(0) \
+        - math.log(M)
+
+    terms = conditional_lp - marginal_lp
+    nonnan = (~torch.isnan(terms)).sum(0).type_as(terms)
+    terms[torch.isnan(terms)] = 0.
+    original_result = terms.sum(0)/nonnan
+
+    intmed = conditional_lp.detach() - marginal_lp.detach()
+    # import pdb
+    # pdb.set_trace()
+    intmed = intmed.reshape(5625,20)
+    
+    result_01 = []
+    result_01_whole = []
+    for i in range(len(intmed[0])):
+        opt_result = lambda_cal_torch(intmed[:,i], 0.1)
+        # import pdb
+        # pdb.set_trace()
+        # opt_result = lambda_cal_scipy(intmed[:,i], 0.1)
+        result_01_whole.append(opt_result)
+        result_01.append(opt_result.fun)
+    result_01 = -torch.tensor(result_01).reshape(1,20)
+
+    result_001 = []
+    result_001_whole = []
+    for i in range(len(intmed[0])):
+        opt_result = lambda_cal_torch(intmed[:,i], 0.01)
+        # opt_result = lambda_cal_scipy(intmed[:,i], 0.1)
+        result_001_whole.append(opt_result)
+        result_001.append(opt_result.fun)
+    result_001 = -torch.tensor(result_001).reshape(1,20)
+
+    result_0001 =[]
+    result_0001_whole = []
+    for i in range(len(intmed[0])):
+        opt_result = lambda_cal_torch(intmed[:,i], 0.001)
+        # opt_result = lambda_cal_scipy(intmed[:,i], 0.00)
+        result_0001_whole.append(opt_result)
+        result_0001.append(opt_result.fun)
+    result_0001 = -torch.tensor(result_0001).reshape(1,11)
+
+    result_00001 =[]
+    result_00001_whole = []
+    for i in range(len(intmed[0])):
+        opt_result = lambda_cal_torch(intmed[:,i], 0.0001)
+        # opt_result = lambda_cal_scipy(intmed[:,i], 00001)
+        result_00001_whole.append(opt_result)
+        result_00001.append(opt_result.fun)
+    result_00001 = -torch.tensor(result_00001).reshape(1,11)
+
+    result_0 =[]
+    result_0_whole = []
+    for i in range(len(intmed[0])):
+        opt_result = lambda_cal_torch(intmed[:,i], 0)
+        # opt_result = lambda_cal_scipy(intmed[:,i], 00001)
+        result_0_whole.append(opt_result)
+
+        result_0.append(opt_result)
+
+    result_0 = torch.tensor(result_0)    
+
+    true_result = torch.tensor([[1.7640, 4.0205, 4.3078, 4.4455, 4.5153, 4.5402, 4.5267, 4.4715, 4.3578,
+         4.1317, 3.4544]])
+
+    plt.plot(original_result[0], label = 'nmc_eig')
+    plt.plot(true_result[0], 'r', label = 'true_result')
+    plt.plot(result_0[0], 'm', label = 'epsilon = 0')
+    plt.plot(result_01[0], 'k', label = 'robust 0.1')
+    plt.plot(result_001[0], 'g', label = 'robust 0.01')
+    plt.plot(result_0001[0], 'b', label = 'robust 0.001')
+    plt.plot(result_00001[0], 'c', label = 'robust 0.0001')
+    plt.legend(loc = 'upper right')
+    plt.show()
+    # import pdb
+    # pdb.set_trace()
+    return terms.sum(0)/nonnan
+    # return torch.tensor(result).reshape(1,11)
+
+def nmc_eig_V2(model, design, observation_labels, target_labels=None,
             N=100, M=10, M_prime=None, independent_priors=False, N_seq=1, robust = False):
     """
    Nested Monte Carlo estimate of the expected information
@@ -1037,6 +1205,8 @@ def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
         expanded_design = lexpand(design, N)
 
         # Sample from p(y, theta | d)
+        import pdb
+        pdb.set_trace()
         trace = poutine.trace(model).get_trace(expanded_design)
         y_dict = {l: lexpand(trace.nodes[l]["value"], M) for l in observation_labels}
 
