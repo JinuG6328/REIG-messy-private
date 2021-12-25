@@ -221,11 +221,12 @@ CASES = [
         "w",
         [   
             # (nmc, {"N": 132*132, "M": 132}),         
-            (vnmc,
-             {"num_samples": [10, 1], "num_steps": 1400, "final_num_samples": [500, 1],
-              "guide": (LinearModelPosteriorGuide, {"regressor_init": -3.,
-                                                    "scale_tril_init": torch.tensor([[10., 0.], [0., 1/.55]])}),
-              "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),
+            (nmc, {"N1": 132, "N2":132, "M": 132}),         
+            # (vnmc,
+            #  {"num_samples": [10, 1], "num_steps": 1400, "final_num_samples": [500, 10],
+            #   "guide": (LinearModelPosteriorGuide, {"regressor_init": -3.,
+            #                                         "scale_tril_init": torch.tensor([[10., 0.], [0., 1/.55]])}),
+            #   "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),
             # (nmc, {"N": 132*132, "M": 132, "robust": True}),
             
             # (lfire,

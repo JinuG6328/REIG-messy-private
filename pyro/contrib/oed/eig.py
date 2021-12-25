@@ -245,8 +245,13 @@ def nmc_eig(model, design, observation_labels, target_labels=None,
 
     # Take N samples of the model
     expanded_design = lexpand(design, N1)  # N copies of the model
-    expanded_design2 = lexpand(expanded_design, N2)  # N copies of the model
-    trace = poutine.trace(model).get_trace(expanded_design2)
+    likelihood_trace = poutine.trace(model).get_trace(expanded_design)
+    import pdb
+    pdb.set_trace()
+    expanded_design2 = lexpand(expanded_design, N2) 
+    trace = pyro.poutine.replay(model, trace=likelihood_trace).get_trace(expanded_design2)
+    
+    # trace = poutine.trace(model).get_trace(expanded_design2)
     trace.compute_log_prob()
 
     if M_prime is not None:
@@ -1205,8 +1210,8 @@ def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
         expanded_design = lexpand(design, N)
 
         # Sample from p(y, theta | d)
-        import pdb
-        pdb.set_trace()
+        # import pdb
+        # pdb.set_trace()
         trace = poutine.trace(model).get_trace(expanded_design)
         y_dict = {l: lexpand(trace.nodes[l]["value"], M) for l in observation_labels}
 
@@ -1233,6 +1238,9 @@ def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
         terms += sum(model_trace.nodes[l]["log_prob"] for l in target_labels)
         # likelihood
         terms += sum(model_trace.nodes[l]["log_prob"] for l in observation_labels)
+        
+
+        terms_lb = -_safe_mean_terms(terms)[1]
         terms = -terms.logsumexp(0) + math.log(M)
 
         # At eval time, add p(y | theta, d) terms
@@ -1246,7 +1254,9 @@ def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
             marg_y = -terms.detach().reshape(N,design_dim)
             like_y = trace.nodes['y']["log_prob"].detach().reshape(N,design_dim)
             intmed = like_y-marg_y
+            marg_y_lb = -terms_lb.detach().reshape(N,design_dim)
             vnmc_result = _safe_mean_terms(intmed)[1]
+            vnmc_result_lb = _safe_mean_terms(like_y-marg_y_lb)[1]
             
             result_001 =[]
             result_001_whole = []
@@ -1313,6 +1323,9 @@ def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
             # true_result = torch.tensor([[2.3076, 2.2486, 2.0582, 1.6836, 1.0331, 1.0331, 1.6836, 2.0582, 2.2486, 2.3076]])
 
             plt.plot(vnmc_result, 'k', label = 'vnmc_eig')
+            import pdb
+            pdb.set_trace()
+            plt.plot(vnmc_result_lb, 'r', label = 'vnmc_eig_lb')
             # plt.plot(true_result[0], 'r', label = 'true_result')
             plt.plot(result_01, 'm', label = 'robust 0.1')
             plt.plot(result_001, 'g', label = 'robust 0.01')

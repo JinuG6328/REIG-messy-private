@@ -18,7 +18,8 @@ epsilon = torch.tensor(2**-24)
 
 def known_covariance_linear_model(coef_means, coef_sds, observation_sd,
                                   coef_labels="w", observation_label="y"):
-
+    # import pdb
+    # pdb.set_trace()
     if not isinstance(coef_means, list):
         coef_means = [coef_means]
     if not isinstance(coef_sds, list):
@@ -40,6 +41,28 @@ def known_covariance_linear_model(coef_means, coef_sds, observation_sd,
     model.coef_labels = coef_labels
     return model
 
+def known_covariance_linear_model_orig(coef_means, coef_sds, observation_sd,
+                                  coef_labels="w", observation_label="y"):
+    if not isinstance(coef_means, list):
+        coef_means = [coef_means]
+    if not isinstance(coef_sds, list):
+        coef_sds = [coef_sds]
+    if not isinstance(coef_labels, list):
+        coef_labels = [coef_labels]
+
+    model = partial(bayesian_linear_model,
+                    w_means=OrderedDict([(label, mean) for label, mean in zip(coef_labels, coef_means)]),
+                    w_sqrtlambdas=OrderedDict([
+                        (label, 1./(observation_sd*sd)) for label, sd in zip(coef_labels, coef_sds)]),
+                    obs_sd=observation_sd,
+                    response_label=observation_label)
+    # For computing the true EIG
+    model.obs_sd = observation_sd
+    model.w_sds = OrderedDict([(label, sd) for label, sd in zip(coef_labels, coef_sds)])
+    model.w_sizes = OrderedDict([(label, sd.shape[-1]) for label, sd in zip(coef_labels, coef_sds)])
+    model.observation_label = observation_label
+    model.coef_labels = coef_labels
+    return model
 
 def normal_guide(observation_sd, coef_shape, coef_label="w"):
     return partial(normal_inv_gamma_family_guide,
@@ -343,6 +366,9 @@ def bayesian_linear_model(design, w_means={}, w_sqrtlambdas={}, re_group_sizes={
         w = []
         # Allow different names for different coefficient groups
         # Process fixed effects
+        import pdb
+        pdb.set_trace()
+        
         for name, w_sqrtlambda in w_sqrtlambdas.items():
             w_mean = w_means[name]
             # Place a normal prior on the regression coefficient
@@ -360,7 +386,10 @@ def bayesian_linear_model(design, w_means={}, w_sqrtlambdas={}, re_group_sizes={
             w.append(pyro.sample(name, u_prior))
         # Regression coefficient `w` is batch x p
         w = broadcast_cat(w)
-
+        
+        import pdb
+        pdb.set_trace()
+        
         # Run the regressor forward conditioned on inputs
         prediction_mean = rmv(design, w)
         if response == "normal":
