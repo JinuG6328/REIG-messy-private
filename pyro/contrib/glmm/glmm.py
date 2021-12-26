@@ -288,7 +288,7 @@ def sigmoid_model_fixed(coef_means, coef_sds, observation_sd, coef_labels="w", o
 def bayesian_linear_model(design, w_means={}, w_sqrtlambdas={}, re_group_sizes={},
                           re_alphas={}, re_betas={}, obs_sd=None,
                           alpha_0=None, beta_0=None, response="normal",
-                          response_label="y", k=None):
+                          response_label="y", k=None, prior_dup = False):
     """
     A pyro model for Bayesian linear regression.
 
@@ -345,6 +345,14 @@ def bayesian_linear_model(design, w_means={}, w_sqrtlambdas={}, re_group_sizes={
     # design is size batch x n x p
     # tau is size batch
     batch_shape = design.shape[:-2]
+    import pdb
+    pdb.set_trace()
+    
+    import math
+    new_size = torch.tensor(batch_shape)
+    new_size[0] = int(math.sqrt(batch_shape[0]))
+    batch_shape = tuple(new_size.int().tolist())
+    
     with ExitStack() as stack:
         for plate in iter_plates_to_shape(batch_shape):
             stack.enter_context(plate)
@@ -366,14 +374,13 @@ def bayesian_linear_model(design, w_means={}, w_sqrtlambdas={}, re_group_sizes={
         w = []
         # Allow different names for different coefficient groups
         # Process fixed effects
-        import pdb
-        pdb.set_trace()
         
         for name, w_sqrtlambda in w_sqrtlambdas.items():
             w_mean = w_means[name]
             # Place a normal prior on the regression coefficient
             w_prior = dist.Normal(w_mean, obs_sd / w_sqrtlambda).to_event(1)
             w.append(pyro.sample(name, w_prior))
+
         # Process random effects
         for name, group_size in re_group_sizes.items():
             # Sample `G` once for this group
@@ -390,6 +397,12 @@ def bayesian_linear_model(design, w_means={}, w_sqrtlambdas={}, re_group_sizes={
         import pdb
         pdb.set_trace()
         
+        new_size = torch.ones(len(w.shape))
+        new_size[0] = batch_shape[0]
+        new_size = tuple(new_size.int().tolist())
+        w = w.repeat(new_size)
+            # if prior_dup == True:
+                
         # Run the regressor forward conditioned on inputs
         prediction_mean = rmv(design, w)
         if response == "normal":
