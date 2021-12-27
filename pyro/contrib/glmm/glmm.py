@@ -345,16 +345,21 @@ def bayesian_linear_model(design, w_means={}, w_sqrtlambdas={}, re_group_sizes={
     # design is size batch x n x p
     # tau is size batch
     batch_shape = design.shape[:-2]
+    # batch_shape = (21, 20, 1, 11)
     import pdb
     pdb.set_trace()
-    
-    import math
-    new_size = torch.tensor(batch_shape)
-    new_size[0] = int(math.sqrt(batch_shape[0]))
-    batch_shape = tuple(new_size.int().tolist())
+    # design = design[0:420]
+    # design = design.reshape(21, 20, 1, 11, 10, 2)
     
     with ExitStack() as stack:
-        for plate in iter_plates_to_shape(batch_shape):
+        # new_size = torch.tensor(batch_shape)
+        # new_size[0] = int(math.sqrt(batch_shape[0]))
+        # import pdb
+        # pdb.set_trace()
+        batch_shape_ = batch_shape[1:]
+
+                
+        for plate in iter_plates_to_shape(batch_shape_):
             stack.enter_context(plate)
 
         if obs_sd is None:
@@ -368,7 +373,7 @@ def bayesian_linear_model(design, w_means={}, w_sqrtlambdas={}, re_group_sizes={
             warnings.warn("Values of `alpha_0` and `beta_0` unused becased"
                           "`obs_sd` was specified already.")
 
-        obs_sd = obs_sd.expand(batch_shape + (1,))
+        obs_sd = obs_sd.expand(batch_shape_ + (1,))
 
         # Build the regression coefficient
         w = []
@@ -381,6 +386,9 @@ def bayesian_linear_model(design, w_means={}, w_sqrtlambdas={}, re_group_sizes={
             w_prior = dist.Normal(w_mean, obs_sd / w_sqrtlambda).to_event(1)
             w.append(pyro.sample(name, w_prior))
 
+        # import pdb
+        # pdb.set_trace()
+
         # Process random effects
         for name, group_size in re_group_sizes.items():
             # Sample `G` once for this group
@@ -388,26 +396,37 @@ def bayesian_linear_model(design, w_means={}, w_sqrtlambdas={}, re_group_sizes={
             G_prior = dist.Gamma(alpha, beta).to_event(1)
             G = 1./torch.sqrt(pyro.sample("G_" + name, G_prior))
             # Repeat `G` for each group
-            repeat_shape = tuple(1 for _ in batch_shape) + (group_size,)
+            repeat_shape = tuple(1 for _ in batch_shape_) + (group_size,)
             u_prior = dist.Normal(torch.tensor(0.), G.repeat(repeat_shape)).to_event(1)
             w.append(pyro.sample(name, u_prior))
         # Regression coefficient `w` is batch x p
-        w = broadcast_cat(w)
-        
+
         import pdb
         pdb.set_trace()
-        
-        new_size = torch.ones(len(w.shape))
+        new_size = torch.ones(len(batch_shape))
         new_size[0] = batch_shape[0]
         new_size = tuple(new_size.int().tolist())
+
+        # new_size = (21,1,1,1)
+
+        w = broadcast_cat(w)
+        import pdb
+        pdb.set_trace()
         w = w.repeat(new_size)
-            # if prior_dup == True:
-                
+        w = w.reshape(batch_shape + w.shape[-1:])
+        obs_sd = obs_sd.repeat(new_size)
+        obs_sd = obs_sd.reshape(batch_shape + obs_sd.shape[-1:])
+
+
+
         # Run the regressor forward conditioned on inputs
         prediction_mean = rmv(design, w)
         if response == "normal":
             # y is an n-vector: hence use .to_event(1)
-            return pyro.sample(response_label, dist.Normal(prediction_mean, obs_sd).to_event(1))
+            # import pdb
+            # pdb.set_trace()
+            hello = pyro.sample(response_label, dist.Normal(prediction_mean, obs_sd).to_event(1))
+            return hello 
         elif response == "bernoulli":
             return pyro.sample(response_label, dist.Bernoulli(logits=prediction_mean).to_event(1))
         elif response == "sigmoid":

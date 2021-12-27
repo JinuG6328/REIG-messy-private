@@ -221,7 +221,7 @@ CASES = [
         "w",
         [   
             # (nmc, {"N": 132*132, "M": 132}),         
-            (nmc, {"N1": 132*132, "M": 132}),         
+            (nmc, {"N1": 100, "N2" : 50, "M": 132}),         
             # (vnmc,
             #  {"num_samples": [10, 1], "num_steps": 1400, "final_num_samples": [500, 10],
             #   "guide": (LinearModelPosteriorGuide, {"regressor_init": -3.,

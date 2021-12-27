@@ -234,7 +234,7 @@ def nmc_eig(model, design, observation_labels, target_labels=None,
     if N_seq > 1:
         s = 0.
         for i in range(N_seq):
-            s += nmc_eig(model, design, observation_labels, target_labels, N1=N1,N2=N2, M=M, M_prime=M_prime,
+            s += nmc_eig(model, design, observation_labels, target_labels, N1=N1, N2=N2, M=M, M_prime=M_prime,
                          independent_priors=independent_priors, N_seq=1, robust=robust)
         return s / N_seq
 
@@ -244,13 +244,18 @@ def nmc_eig(model, design, observation_labels, target_labels=None,
         target_labels = [target_labels]
 
     # Take N samples of the model
-    expanded_design = lexpand(design, N1)  # N copies of the model
-    likelihood_trace = poutine.trace(model).get_trace(expanded_design)
-    import pdb
-    pdb.set_trace()
-    expanded_design2 = lexpand(expanded_design, N2) 
-    trace = pyro.poutine.replay(model, trace=likelihood_trace).get_trace(expanded_design2)
+    # expanded_design = lexpand(design, N1)  # N copies of the model
+    # trace = poutine.trace(model).get_trace(expanded_design)
+    # import pdb
+    # pdb.set_trace()
+    # expanded_design2 = lexpand(expanded_design, N2) 
+    # trace = pyro.poutine.replay(model, trace=likelihood_trace).get_trace(expanded_design2)
     
+    y_design = lexpand(design, N2)  # N2 copies of the likelihood
+    expanded_design = lexpand(y_design, N1) # N1 copies of the prior
+    trace = poutine.trace(model).get_trace(expanded_design)
+    trace.compute_log_prob()
+
     # trace = poutine.trace(model).get_trace(expanded_design2)
     trace.compute_log_prob()
 
@@ -283,16 +288,24 @@ def nmc_eig(model, design, observation_labels, target_labels=None,
     conditional_model = pyro.condition(model, data=y_dict)
     # Using (M, 1) instead of (M, N) - acceptable to re-use thetas between ys because
     # theta comes before y in graphical model
-    reexpanded_design = lexpand(design, M, 1)  # sample M theta
+
+    reexpanded_design = lexpand(design, 1, M, 1, 1)  # sample M theta
     retrace = poutine.trace(conditional_model).get_trace(reexpanded_design)
     retrace.compute_log_prob()
-    marginal_lp = sum(retrace.nodes[l]["log_prob"] for l in observation_labels).logsumexp(0) \
+
+    marginal_lp = sum(retrace.nodes[l]["log_prob"] for l in observation_labels).logsumexp(1) \
         - math.log(M)
 
-    terms = conditional_lp - marginal_lp
+    terms = conditional_lp - torch.squeeze(marginal_lp,0)
+    import pdb
+    pdb.set_trace()
     nonnan = (~torch.isnan(terms)).sum(0).type_as(terms)
     terms[torch.isnan(terms)] = 0.
     original_result = terms.sum(0)/nonnan
+
+    # nonnan = (~torch.isnan(terms)).sum(0).type_as(terms)
+    # terms[torch.isnan(terms)] = 0.
+    # original_result = terms.sum(0)/nonnan
 
     intmed = conditional_lp.detach() - marginal_lp.detach()
     # import pdb
