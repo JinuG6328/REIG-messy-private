@@ -252,10 +252,6 @@ def nmc_eig(model, design, observation_labels, target_labels=None,
     # Take N samples of the model
     # expanded_design = lexpand(design, N1)  # N copies of the model
     # trace = poutine.trace(model).get_trace(expanded_design)
-    # import pdb
-    # pdb.set_trace()
-    # expanded_design2 = lexpand(expanded_design, N2) 
-    # trace = pyro.poutine.replay(model, trace=likelihood_trace).get_trace(expanded_design2)
     
     y_design = lexpand(design, N2)  # N2 copies of the likelihood
     expanded_design = lexpand(y_design, N1) # N1 copies of the prior
@@ -294,34 +290,35 @@ def nmc_eig(model, design, observation_labels, target_labels=None,
     conditional_model = pyro.condition(model, data=y_dict)
     # Using (M, 1) instead of (M, N) - acceptable to re-use thetas between ys because
     # theta comes before y in graphical model
-    import pdb
-    pdb.set_trace()
+    
     reexpanded_design = lexpand(design, 1, M, 1, 1)  # sample M theta
     retrace = poutine.trace(conditional_model).get_trace(reexpanded_design)
     retrace.compute_log_prob()
-    import pdb
-    pdb.set_trace()
+    
     marginal_lp = sum(retrace.nodes[l]["log_prob"] for l in observation_labels).logsumexp((0,1)) \
         - math.log(M)
 
-    terms = conditional_lp - torch.squeeze(marginal_lp,0)
-    import pdb
-    pdb.set_trace()
+    terms = conditional_lp - marginal_lp
     nonnan = (~torch.isnan(terms)).sum((0,1)).type_as(terms)
     terms[torch.isnan(terms)] = 0.
     original_result = terms.sum((0,1))/nonnan
     true_result = torch.tensor([[1.7640, 4.0205, 4.3078, 4.4455, 4.5153, 4.5402, 4.5267, 4.4715, 4.3578,
          4.1317, 3.4544]])
 
+    # import pdb
+    # pdb.set_trace()
+    # plt.plot(original_result[0], label = 'nmc_eig_prior')
+    # plt.plot(true_result[0], 'r', label = 'true_result')
+    # plt.legend(loc = 'upper right')
+    # plt.show()
+    
     import pdb
     pdb.set_trace()
-    plt.plot(original_result[0], label = 'nmc_eig')
-    plt.plot(true_result[0], 'r', label = 'true_result')
-    plt.show()
-    # nonnan = (~torch.isnan(terms)).sum(0).type_as(terms)
-    # terms[torch.isnan(terms)] = 0.
-    # original_result = terms.sum(0)/nonnan
 
+    mean_y = terms.sum(0)/len(terms)
+
+    ## lambda ambiguity set ##
+    
     return terms.sum(0)/nonnan
     # return torch.tensor(result).reshape(1,11)
 
