@@ -346,18 +346,13 @@ def bayesian_linear_model(design, w_means={}, w_sqrtlambdas={}, re_group_sizes={
     # tau is size batch
     batch_shape = design.shape[:-2]
     # batch_shape = (21, 20, 1, 11)
-    import pdb
-    pdb.set_trace()
+    # import pdb
+    # pdb.set_trace()
     # design = design[0:420]
     # design = design.reshape(21, 20, 1, 11, 10, 2)
     
     with ExitStack() as stack:
-        # new_size = torch.tensor(batch_shape)
-        # new_size[0] = int(math.sqrt(batch_shape[0]))
-        # import pdb
-        # pdb.set_trace()
         batch_shape_ = batch_shape[1:]
-
                 
         for plate in iter_plates_to_shape(batch_shape_):
             stack.enter_context(plate)
@@ -401,32 +396,22 @@ def bayesian_linear_model(design, w_means={}, w_sqrtlambdas={}, re_group_sizes={
             w.append(pyro.sample(name, u_prior))
         # Regression coefficient `w` is batch x p
 
-        import pdb
-        pdb.set_trace()
-        new_size = torch.ones(len(batch_shape))
-        new_size[0] = batch_shape[0]
-        new_size = tuple(new_size.int().tolist())
-
         # new_size = (21,1,1,1)
 
         w = broadcast_cat(w)
-        import pdb
-        pdb.set_trace()
+        new_size = torch.ones(len(w.shape))
+        new_size[0] = batch_shape[0]
+        new_size = tuple(new_size.int().tolist())
         w = w.repeat(new_size)
         w = w.reshape(batch_shape + w.shape[-1:])
         obs_sd = obs_sd.repeat(new_size)
         obs_sd = obs_sd.reshape(batch_shape + obs_sd.shape[-1:])
 
-
-
         # Run the regressor forward conditioned on inputs
         prediction_mean = rmv(design, w)
         if response == "normal":
             # y is an n-vector: hence use .to_event(1)
-            # import pdb
-            # pdb.set_trace()
-            hello = pyro.sample(response_label, dist.Normal(prediction_mean, obs_sd).to_event(1))
-            return hello 
+            return pyro.sample(response_label, dist.Normal(prediction_mean, obs_sd).to_event(1))
         elif response == "bernoulli":
             return pyro.sample(response_label, dist.Bernoulli(logits=prediction_mean).to_event(1))
         elif response == "sigmoid":

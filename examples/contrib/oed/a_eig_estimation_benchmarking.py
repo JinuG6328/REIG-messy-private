@@ -155,12 +155,12 @@ CASES = [
             #                                                "b0_init": 1., "regressor_init": -3.,
             #                                                "scale_tril_init": torch.tensor([[10., 0.], [0., 1/.55]])}),
             #   "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),
-            (vnmc,
-             {"num_samples": [10, 2], "num_steps": 1000, "final_num_samples": [500, 2],
-              "guide": (NormalInverseGammaPosteriorGuide, {"mf": True, "correct_gamma": False, "alpha_init": 1.,
-                                                           "b0_init": 1., "regressor_init": -3.,
-                                                           "scale_tril_init": torch.tensor([[10., 0.], [0., 1/.55]])}),
-              "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})})
+            # (vnmc,
+            #  {"num_samples": [10, 2], "num_steps": 1000, "final_num_samples": [500, 2],
+            #   "guide": (NormalInverseGammaPosteriorGuide, {"mf": True, "correct_gamma": False, "alpha_init": 1.,
+            #                                                "b0_init": 1., "regressor_init": -3.,
+            #                                                "scale_tril_init": torch.tensor([[10., 0.], [0., 1/.55]])}),
+            #   "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})})
             # ,
             # (marginal,
             #  {"num_samples": 10, "num_steps": 2200, "final_num_samples": 500,
@@ -176,7 +176,7 @@ CASES = [
             #   "loss": TraceEnum_ELBO(max_plate_nesting=2).differentiable_loss,
             #   "guide": (LinearModelLaplaceGuide, {"tau_label": "tau", "init_value": 1.0}),
             #   "final_num_samples": 10}),
-            , (truth_nigam, {})
+            (truth_nigam, {})
             # ,
         ],
         ["nigam", "ground_truth", "no_re", "explicit_grid"]
@@ -221,7 +221,7 @@ CASES = [
         "w",
         [   
             # (nmc, {"N": 132*132, "M": 132}),         
-            (nmc, {"N1": 100, "N2" : 50, "M": 132}),         
+            (nmc, {"N1": 130, "N2" : 130, "M": 130}),         
             # (vnmc,
             #  {"num_samples": [10, 1], "num_steps": 1400, "final_num_samples": [500, 10],
             #   "guide": (LinearModelPosteriorGuide, {"regressor_init": -3.,
