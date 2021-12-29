@@ -220,13 +220,17 @@ CASES = [
         "y",
         "w",
         [   
-            # (nmc, {"N": 132*132, "M": 132}),         
-            (nmc, {"N1": 130, "N2" : 100, "M": 130}),         
+            # (nmc, {"N1": 130, "N2" : 100, "M": 130}),         
             # (vnmc,
             #  {"num_samples": [10, 1], "num_steps": 1400, "final_num_samples": [500, 10],
             #   "guide": (LinearModelPosteriorGuide, {"regressor_init": -3.,
             #                                         "scale_tril_init": torch.tensor([[10., 0.], [0., 1/.55]])}),
             #   "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),
+            (vnmc,
+             {"num_samples": [1, 10, 1, 1], "num_steps": 1400, "final_num_samples": [1, 500, 1, 10],
+              "guide": (LinearModelPosteriorGuide, {"regressor_init": -3.,
+                                                    "scale_tril_init": torch.tensor([[10., 0.], [0., 1/.55]])}),
+              "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),
             # (nmc, {"N": 132*132, "M": 132, "robust": True}),
             
             # (lfire,
@@ -692,7 +696,7 @@ if __name__ == "__main__":
     parser.add_argument("--case-tags", nargs="?", default="*", type=str)
     parser.add_argument("--estimator-tags", nargs="?", default="*", type=str)
     parser.add_argument("--num-runs", nargs="?", default=1, type=int)
-    parser.add_argument("--num-parallel", nargs="?", default=1, type=int)
+    parser.add_argument("--num-parallel", nargs="?", default=5, type=int)
     parser.add_argument("--name", nargs="?", default="", type=str)
     parser.add_argument("--seed", nargs="?", default=-1, type=int)
     args = parser.parse_args()

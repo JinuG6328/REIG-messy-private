@@ -345,12 +345,7 @@ def bayesian_linear_model(design, w_means={}, w_sqrtlambdas={}, re_group_sizes={
     # design is size batch x n x p
     # tau is size batch
     batch_shape = design.shape[:-2]
-    # batch_shape = (21, 20, 1, 11)
-    # import pdb
-    # pdb.set_trace()
-    # design = design[0:420]
-    # design = design.reshape(21, 20, 1, 11, 10, 2)
-    
+        
     with ExitStack() as stack:
         batch_shape_ = batch_shape[1:]
                 
@@ -381,9 +376,6 @@ def bayesian_linear_model(design, w_means={}, w_sqrtlambdas={}, re_group_sizes={
             w_prior = dist.Normal(w_mean, obs_sd / w_sqrtlambda).to_event(1)
             w.append(pyro.sample(name, w_prior))
 
-        # import pdb
-        # pdb.set_trace()
-
         # Process random effects
         for name, group_size in re_group_sizes.items():
             # Sample `G` once for this group
@@ -395,8 +387,6 @@ def bayesian_linear_model(design, w_means={}, w_sqrtlambdas={}, re_group_sizes={
             u_prior = dist.Normal(torch.tensor(0.), G.repeat(repeat_shape)).to_event(1)
             w.append(pyro.sample(name, u_prior))
         # Regression coefficient `w` is batch x p
-
-        # new_size = (21,1,1,1)
 
         w = broadcast_cat(w)
         new_size = torch.ones(len(w.shape))
