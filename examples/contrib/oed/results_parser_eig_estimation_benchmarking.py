@@ -96,6 +96,8 @@ def main(fnames, findices, plot):
 
     # Get results into better format
     # First, concat across runs
+    # import pdb
+    # pdb.set_trace()
     reformed = {case: OrderedDict([
                     (estimator, upper_lower(torch.cat([v[run] for run in v]).detach().numpy()))
                     for estimator, v in sorted(d.items())])

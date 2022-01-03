@@ -1215,10 +1215,60 @@ def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
         # At eval time, add p(y | theta, d) terms
         if evaluation:
             trace.compute_log_prob()
-            # import pdb
-            # pdb.set_trace()
+            import pdb
+            pdb.set_trace()
             likelihood = sum(trace.nodes[l]["log_prob"] for l in observation_labels)
+
             terms += likelihood
+
+            terms1 = terms.detach()
+            nonnan1 = (~torch.isnan(terms1)).sum(0).type_as(terms1)
+            mean_y = torch.squeeze(terms1.sum(0)/nonnan1)
+
+            result_01 =[]
+            result_01_whole = []
+            for i in range(len(mean_y[0])):
+                opt_result = lambda_cal_scipy(mean_y[:,i], 0.1)
+                result_01_whole.append(opt_result)
+                result_01.append(-opt_result.fun)
+
+            result_001 = []
+            result_001_whole = []
+            for i in range(len(mean_y[0])):
+                opt_result = lambda_cal_scipy(mean_y[:,i], 0.01)
+                result_001_whole.append(opt_result)
+                result_001.append(-opt_result.fun)
+
+            result_0001 =[]
+            result_0001_whole = []
+            for i in range(len(mean_y[0])):
+                opt_result = lambda_cal_scipy(mean_y[:,i], 0.001)
+                result_0001_whole.append(opt_result)
+                result_0001.append(-opt_result.fun)
+
+            result_00001 =[]
+            result_00001_whole = []
+            for i in range(len(mean_y[0])):
+                opt_result = lambda_cal_scipy(mean_y[:,i], 0.0001)
+                result_00001_whole.append(opt_result)
+                result_00001.append(-opt_result.fun)
+
+            original_result = _safe_mean_terms_2d(terms)[1].detach()
+            true_result = torch.tensor([[1.7640, 4.0205, 4.3078, 4.4455, 4.5153, 4.5402, 4.5267, 4.4715, 4.3578, 4.1317, 3.4544]])
+
+            import pdb
+            pdb.set_trace()
+
+            plt.plot(original_result[0], label = 'vnmc_eig')
+            plt.plot(true_result[0], 'r', label = 'true_result')
+            plt.plot(result_01, 'k', label = 'robust 0.1')
+            plt.plot(result_001, 'g', label = 'robust 0.01')
+            plt.plot(result_0001, 'b', label = 'robust 0.001')
+            plt.plot(result_00001, 'c', label = 'robust 0.0001')
+
+            plt.legend(loc = 'upper right')
+            plt.show()
+
 
         return _safe_mean_terms_2d(terms)
 
