@@ -65,8 +65,12 @@ class LinearModelPosteriorGuide(nn.Module):
         mu, scale_tril = self.get_params(y_dict, design, target_labels)
 
         for l in target_labels:
-            w_dist = dist.MultivariateNormal(mu[l], scale_tril=scale_tril[l])
-            pyro.sample(l, w_dist)
+            try:
+                w_dist = dist.MultivariateNormal(mu[l], scale_tril=scale_tril[l])
+                pyro.sample(l, w_dist)
+            except:
+                import pdb
+                pdb.set_trace()
 
 
 class LinearModelLaplaceGuide(nn.Module):
