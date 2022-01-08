@@ -43,12 +43,14 @@ class LinearModelPosteriorGuide(nn.Module):
         self.softplus = nn.Softplus()
 
     def get_params(self, y_dict, design, target_labels):
-
+        # import pdb
+        # pdb.set_trace()
         y = torch.cat(list(y_dict.values()), dim=-1)
         return self.linear_model_formula(y, design, target_labels)
 
     def linear_model_formula(self, y, design, target_labels):
-
+        # import pdb
+        # pdb.set_trace()
         if self.use_softplus:
             mu = {l: rmv(self.softplus(self.regressor[l]), y) for l in target_labels}
         else:

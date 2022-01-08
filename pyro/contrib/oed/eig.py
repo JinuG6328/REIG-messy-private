@@ -1179,7 +1179,6 @@ def _lfire_loss(model_marginal, model_conditional, h, observation_labels, target
 def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
     
     ### ace but change the name for now.
-
     def loss_fn(design, num_particles, evaluation=False, **kwargs):
         N1, N2, M1, M2 = num_particles
         expanded_design = lexpand(design, N1, N2)
@@ -1194,21 +1193,33 @@ def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
         # prior + #likelihood
         marginal_terms_cross = sum(trace.nodes[l]["log_prob"] for l in observation_labels)
         marginal_terms_cross += sum(trace.nodes[l]["log_prob"] for l in target_labels)
+
+        reexpanded_design = lexpand(expanded_design, M1, M2)
+
         # import pdb
         # pdb.set_trace()
         
-        reguide_trace = poutine.trace(pyro.condition(guide, data=theta_dict)).get_trace(
-            y_dict_unexp, expanded_design, observation_labels, target_labels
+        # reguide_trace = poutine.trace(pyro.condition(guide, data=theta_dict)).get_trace(
+        #     y_dict_unexp, expanded_design, observation_labels, target_labels
+        # )
+        # reguide_trace1 = poutine.trace(pyro.condition(guide, data=theta_dict)).get_trace(
+        #     y_dict, expanded_design, observation_labels, target_labels
+        # )
+        reguide_trace2 = poutine.trace(pyro.condition(guide, data=theta_dict)).get_trace(
+            y_dict, reexpanded_design, observation_labels, target_labels
         )
-        reguide_trace.compute_log_prob()
+        # reguide_trace.compute_log_prob()
+        # reguide_trace1.compute_log_prob()
+        reguide_trace2.compute_log_prob()
         # posterior distribution
         # pdlv = torch.mean(sum(reguide_trace.nodes[l]["log_prob"] for l in target_labels), (0,1))
-        pdlv = sum(reguide_trace.nodes[l]["log_prob"] for l in target_labels)
+        # pdlv = sum(reguide_trace.nodes[l]["log_prob"] for l in target_labels)
+        # pdlv1 = torch.mean(sum(reguide_trace1.nodes[l]["log_prob"] for l in target_labels), (0,1))
+        pdlv2 = torch.mean(sum(reguide_trace2.nodes[l]["log_prob"] for l in target_labels),(0,1))
         
-        marginal_terms_cross -= pdlv
+        marginal_terms_cross -= pdlv2
         
         # Sample M times from q(theta | y, d) for each y
-        reexpanded_design = lexpand(expanded_design, M1, M2)
         conditional_guide = pyro.condition(guide, data=y_dict)
         guide_trace = poutine.trace(conditional_guide).get_trace(
             y_dict, reexpanded_design, observation_labels, target_labels)
