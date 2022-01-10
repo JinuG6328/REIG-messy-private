@@ -389,6 +389,8 @@ def bayesian_linear_model(design, w_means={}, w_sqrtlambdas={}, re_group_sizes={
         # Regression coefficient `w` is batch x p
 
         w = broadcast_cat(w)
+        # import pdb
+        # pdb.set_trace()
         new_size = torch.ones(len(w.shape))
         new_size[0] = batch_shape[0]
         new_size = tuple(new_size.int().tolist())

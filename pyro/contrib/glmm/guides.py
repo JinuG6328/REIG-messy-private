@@ -13,6 +13,68 @@ from pyro.ops.linalg import rinverse
 from pyro.util import is_bad
 
 
+class TensorLinear(nn.Module):
+    __constants__ = ['bias']
+
+    def __init__(self, *shape, bias=True):
+        super(TensorLinear, self).__init__()
+        self.in_features = shape[-2]
+        self.out_features = shape[-1]
+        self.batch_dims = shape[:-2]
+        self.weight = nn.Parameter(torch.Tensor(*self.batch_dims, self.out_features, self.in_features))
+        if bias:
+            self.bias = nn.Parameter(torch.Tensor(*self.batch_dims, self.out_features))
+        else:
+            self.register_parameter('bias', None)
+        self.reset_parameters()
+
+    def reset_parameters(self):
+        nn.init.kaiming_uniform_(self.weight, a=math.sqrt(5))
+        if self.bias is not None:
+            fan_in, _ = nn.init._calculate_fan_in_and_fan_out(self.weight)
+            bound = 1 / math.sqrt(fan_in)
+            nn.init.uniform_(self.bias, -bound, bound)
+
+    def forward(self, input):
+        return rmv(self.weight, input) + self.bias
+
+
+class PosteriorGuide(nn.Module):
+    def __init__(self, y_dim, w_dim, batching):
+        super(PosteriorGuide, self).__init__()
+        n_hidden = 64
+        self.linear1 = TensorLinear(*batching, y_dim, n_hidden)
+        self.linear2 = TensorLinear(*batching, n_hidden, n_hidden)
+        self.output_layer = TensorLinear(*batching, n_hidden, w_dim + 3)
+        self.covariance_shape = batching + (w_dim, w_dim)
+        self.softplus = nn.Softplus()
+        self.relu = nn.ReLU()
+
+    def forward(self, y_dict, design_prototype, observation_labels, target_labels):
+        y = y_dict["y"] - .5
+        x = self.relu(self.linear1(y))
+        x = self.relu(self.linear2(x))
+        final = self.output_layer(x)
+
+        posterior_mean = final[..., :-3]
+        gamma_concentration = 1e-6 + self.softplus(final[..., -3])
+        gamma_rate = 1. + self.softplus(final[..., -2])
+        scale_tril_multiplier = 1e-6 + self.softplus(final[..., -1])
+
+        pyro.module("posterior_guide", self)
+
+        posterior_scale_tril = pyro.param(
+            "posterior_scale_tril",
+            torch.eye(posterior_mean.shape[-1], device=posterior_mean.device).expand(self.covariance_shape),
+            constraint=constraints.lower_cholesky
+        )
+        posterior_scale_tril = posterior_scale_tril * scale_tril_multiplier.unsqueeze(-1).unsqueeze(-1)
+
+        batch_shape = design_prototype.shape[:-2]
+        with pyro.plate_stack("guide_plate_stack", batch_shape):
+            pyro.sample("sigma", dist.Gamma(gamma_concentration, gamma_rate))
+            pyro.sample("w", dist.MultivariateNormal(posterior_mean, scale_tril=posterior_scale_tril))
+
 class LinearModelPosteriorGuide(nn.Module):
     def __init__(self, d, w_sizes, y_sizes, regressor_init=0., scale_tril_init=3., use_softplus=True, **kwargs):
         """
@@ -36,6 +98,8 @@ class LinearModelPosteriorGuide(nn.Module):
             d = (d,)
         self.regressor = nn.ParameterDict({l: nn.Parameter(
                 regressor_init * torch.ones(*(d + (p, sum(y_sizes.values()))))) for l, p in w_sizes.items()})
+        # import pdb
+        # pdb.set_trace()
         self.scale_tril = nn.ParameterDict({l: nn.Parameter(
                 scale_tril_init * lexpand(torch.eye(p), *d)) for l, p in w_sizes.items()})
         self.w_sizes = w_sizes
@@ -55,8 +119,34 @@ class LinearModelPosteriorGuide(nn.Module):
             mu = {l: rmv(self.softplus(self.regressor[l]), y) for l in target_labels}
         else:
             mu = {l: rmv(self.regressor[l], y) for l in target_labels}
-        scale_tril = {l: rtril(self.scale_tril[l]) for l in target_labels}
+        
+        scale_tril1 = rtril(self.scale_tril['w'])
+        try:    
+            scale_tril2 = torch.linalg.cholesky(torch.matmul(scale_tril1,scale_tril1)+torch.eye(2)*0.01)
+        except:
+            import pdb
+            pdb.set_trace()
+        scale_tril = {'w': scale_tril2}
+        # scale_tril = {l: torch.linalg.cholesky(torch.matmul(rtril(self.scale_tril[l]),rtril(self.scale_tril[l]))) for l in target_labels}
 
+        # if (mu[l].shape == scale_tril[l].shape for l in target_labels):
+        #     import pdb
+        #     pdb.set_trace()
+        # mu1 = mu['w']
+        # scale_tril1 = scale_tril['w']
+        # # import pdb
+        # # pdb.set_trace()
+        # if mu1.shape[:-1] != scale_tril1.shape[:-2]:        
+        #     repeat_shape_ = mu1.shape[:4]
+        #     repeat_shape = torch.ones(len(scale_tril1.shape)).int()
+        #     repeat_shape = (repeat_shape_ + tuple(repeat_shape.int().tolist()))
+        #     scale_tril1 = scale_tril1.repeat(repeat_shape)
+        #     scale_tril['w'] = scale_tril1
+        #     return mu, scale_tril
+        # else:
+        #     print('same')
+        #     # import pdb
+        #     # pdb.set_trace()
         return mu, scale_tril
 
     def forward(self, y_dict, design, observation_labels, target_labels):
@@ -73,6 +163,9 @@ class LinearModelPosteriorGuide(nn.Module):
             except:
                 import pdb
                 pdb.set_trace()
+                w_dist1 = dist.MultivariateNormal(mu[l], scale_tril=torch.abs(scale_tril[l]))
+                pyro.sample('hi', w_dist1)
+                mu, scale_tril = self.get_params(y_dict, design, target_labels) 
 
 
 class LinearModelLaplaceGuide(nn.Module):

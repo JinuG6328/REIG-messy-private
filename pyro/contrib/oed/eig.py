@@ -1202,22 +1202,24 @@ def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
         # reguide_trace = poutine.trace(pyro.condition(guide, data=theta_dict)).get_trace(
         #     y_dict_unexp, expanded_design, observation_labels, target_labels
         # )
-        # reguide_trace1 = poutine.trace(pyro.condition(guide, data=theta_dict)).get_trace(
-        #     y_dict, expanded_design, observation_labels, target_labels
-        # )
-        reguide_trace2 = poutine.trace(pyro.condition(guide, data=theta_dict)).get_trace(
-            y_dict, reexpanded_design, observation_labels, target_labels
+        reguide_trace1 = poutine.trace(pyro.condition(guide, data=theta_dict)).get_trace(
+            y_dict, expanded_design, observation_labels, target_labels
         )
+        # reguide_trace2 = poutine.trace(pyro.condition(guide, data=theta_dict)).get_trace(
+        #     y_dict, reexpanded_design, observation_labels, target_labels
+        # )
         # reguide_trace.compute_log_prob()
-        # reguide_trace1.compute_log_prob()
-        reguide_trace2.compute_log_prob()
+        reguide_trace1.compute_log_prob()
+        # reguide_trace2.compute_log_prob()
         # posterior distribution
+        # import pdb
+        # pdb.set_trace()
         # pdlv = torch.mean(sum(reguide_trace.nodes[l]["log_prob"] for l in target_labels), (0,1))
         # pdlv = sum(reguide_trace.nodes[l]["log_prob"] for l in target_labels)
-        # pdlv1 = torch.mean(sum(reguide_trace1.nodes[l]["log_prob"] for l in target_labels), (0,1))
-        pdlv2 = torch.mean(sum(reguide_trace2.nodes[l]["log_prob"] for l in target_labels),(0,1))
+        pdlv1 = torch.mean(sum(reguide_trace1.nodes[l]["log_prob"] for l in target_labels), (0,1))
+        # pdlv2 = torch.mean(sum(reguide_trace2.nodes[l]["log_prob"] for l in target_labels),(0,1))
         
-        marginal_terms_cross -= pdlv2
+        marginal_terms_cross -= pdlv1
         
         # Sample M times from q(theta | y, d) for each y
         conditional_guide = pyro.condition(guide, data=y_dict)
