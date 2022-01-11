@@ -98,8 +98,6 @@ class LinearModelPosteriorGuide(nn.Module):
             d = (d,)
         self.regressor = nn.ParameterDict({l: nn.Parameter(
                 regressor_init * torch.ones(*(d + (p, sum(y_sizes.values()))))) for l, p in w_sizes.items()})
-        # import pdb
-        # pdb.set_trace()
         self.scale_tril = nn.ParameterDict({l: nn.Parameter(
                 scale_tril_init * lexpand(torch.eye(p), *d)) for l, p in w_sizes.items()})
         self.w_sizes = w_sizes
@@ -107,46 +105,17 @@ class LinearModelPosteriorGuide(nn.Module):
         self.softplus = nn.Softplus()
 
     def get_params(self, y_dict, design, target_labels):
-        # import pdb
-        # pdb.set_trace()
         y = torch.cat(list(y_dict.values()), dim=-1)
         return self.linear_model_formula(y, design, target_labels)
 
     def linear_model_formula(self, y, design, target_labels):
-        # import pdb
-        # pdb.set_trace()
         if self.use_softplus:
             mu = {l: rmv(self.softplus(self.regressor[l]), y) for l in target_labels}
         else:
             mu = {l: rmv(self.regressor[l], y) for l in target_labels}
         
-        scale_tril1 = rtril(self.scale_tril['w'])
-        try:    
-            scale_tril2 = torch.linalg.cholesky(torch.matmul(scale_tril1,scale_tril1)+torch.eye(2)*0.01)
-        except:
-            import pdb
-            pdb.set_trace()
-        scale_tril = {'w': scale_tril2}
-        # scale_tril = {l: torch.linalg.cholesky(torch.matmul(rtril(self.scale_tril[l]),rtril(self.scale_tril[l]))) for l in target_labels}
+        scale_tril = {l: rtril(self.scale_tril['w']) for l in target_labels}
 
-        # if (mu[l].shape == scale_tril[l].shape for l in target_labels):
-        #     import pdb
-        #     pdb.set_trace()
-        # mu1 = mu['w']
-        # scale_tril1 = scale_tril['w']
-        # # import pdb
-        # # pdb.set_trace()
-        # if mu1.shape[:-1] != scale_tril1.shape[:-2]:        
-        #     repeat_shape_ = mu1.shape[:4]
-        #     repeat_shape = torch.ones(len(scale_tril1.shape)).int()
-        #     repeat_shape = (repeat_shape_ + tuple(repeat_shape.int().tolist()))
-        #     scale_tril1 = scale_tril1.repeat(repeat_shape)
-        #     scale_tril['w'] = scale_tril1
-        #     return mu, scale_tril
-        # else:
-        #     print('same')
-        #     # import pdb
-        #     # pdb.set_trace()
         return mu, scale_tril
 
     def forward(self, y_dict, design, observation_labels, target_labels):
@@ -157,15 +126,8 @@ class LinearModelPosteriorGuide(nn.Module):
         mu, scale_tril = self.get_params(y_dict, design, target_labels)
 
         for l in target_labels:
-            try:
-                w_dist = dist.MultivariateNormal(mu[l], scale_tril=scale_tril[l])
-                pyro.sample(l, w_dist)
-            except:
-                import pdb
-                pdb.set_trace()
-                w_dist1 = dist.MultivariateNormal(mu[l], scale_tril=torch.abs(scale_tril[l]))
-                pyro.sample('hi', w_dist1)
-                mu, scale_tril = self.get_params(y_dict, design, target_labels) 
+            w_dist = dist.MultivariateNormal(mu[l], scale_tril=scale_tril[l])
+            pyro.sample(l, w_dist)
 
 
 class LinearModelLaplaceGuide(nn.Module):
@@ -622,3 +584,31 @@ class GuideDV(nn.Module):
         posterior_lp = sum(cond_trace.nodes[l]["log_prob"] for l in target_labels)
 
         return posterior_lp - prior_lp
+
+
+        # scale_tril1[...,1,1] = torch.abs(scale_tril1[...,1,1].clone())
+        # sign_ind =  torch.sign(scale_tril1[...,0,0]).repeat(2,1).T
+        # scale_tril1[...,0,:] = scale_tril1[...,0,:].clone()*sign_ind
+        # try:    
+        #     scale_tril2 = torch.linalg.cholesky(torch.matmul(scale_tril1,scale_tril1)+torch.eye(2)*0.01)
+        # except:
+        #     import pdb
+        #     pdb.set_trace()
+        # scale_tril = {l: torch.linalg.cholesky(torch.matmul(rtril(self.scale_tril[l]),rtril(self.scale_tril[l]))) for l in target_labels}
+
+        # scale_tril1 = scale_tril['w']
+        # # import pdb
+        # # pdb.set_trace()
+        # mu1 = mu['w']
+        # if mu1.shape[:-1] != scale_tril1.shape[:-2]:        
+        #     repeat_shape_ = mu1.shape[:4]
+        #     repeat_shape = torch.ones(len(scale_tril1.shape)).int()
+        #     repeat_shape = (repeat_shape_ + tuple(repeat_shape.int().tolist()))
+        #     scale_tril1 = scale_tril1.repeat(repeat_shape)
+        #     scale_tril= {'w': scale_tril1}
+        #     return mu, scale_tril
+        # else:
+        #     print('same')
+        # #     import pdb
+        # #     pdb.set_trace()
+        # scale_tril = {'w': scale_tril1}

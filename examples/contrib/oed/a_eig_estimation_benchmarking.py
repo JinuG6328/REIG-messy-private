@@ -13,7 +13,7 @@ from pyro import optim
 from pyro.infer import TraceEnum_ELBO
 from pyro.contrib.oed.eig import (
     nmc_eig, donsker_varadhan_eig, marginal_eig,
-    marginal_likelihood_eig, lfire_eig, vnmc_eig
+    marginal_likelihood_eig, lfire_eig, vnmc_eig, ace_eig
 )
 from pyro.contrib.util import lexpand
 from pyro.contrib.oed.util import (
@@ -121,6 +121,7 @@ marginal_re = Estimator("Marginal + likelihood", ["marginal_re", "marginal_likel
                         marginal_likelihood_eig)
 lfire = Estimator("LFIRE", ["lfire", "implicit"], lfire_eig)
 vnmc = Estimator("VNMC", ["vnmc", "explicit"], vnmc_eig)
+ace = Estimator("ACE", ["ace", "explicit"], ace_eig)
 laplace = Estimator("Laplace", ["laplace", "diag_laplace", "explicit"], laplace_vi_eig_mc)
 dv = Estimator("Donsker-Varadhan", ["dv", "implicit"], donsker_varadhan_eig)
 
@@ -220,17 +221,17 @@ CASES = [
         "y",
         "w",
         [   
-            # (nmc, {"N1": 130, "N2" : 100, "M": 130}),         
+            # (nmc, {"N1": 130, "N2" : 100, "M": 130}),     
+            (ace,
+             {"num_samples": [1, 10, 1, 2], "num_steps": 1400, "final_num_samples": [1, 500, 1, 10],
+              "guide": (LinearModelPosteriorGuide, {"regressor_init": -3.,
+                                                    "scale_tril_init": torch.tensor([[10., 0.], [0., 1/.55]])}),
+              "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),    
             (vnmc,
              {"num_samples": [1, 10, 1, 2], "num_steps": 1400, "final_num_samples": [1, 500, 1, 10],
               "guide": (LinearModelPosteriorGuide, {"regressor_init": -3.,
                                                     "scale_tril_init": torch.tensor([[10., 0.], [0., 1/.55]])}),
               "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),
-            # (vnmc,
-            #  {"num_samples": [1, 2, 3, 4], "num_steps": 1400, "final_num_samples": [1, 500, 1, 10],
-            #   "guide": (LinearModelPosteriorGuide, {"regressor_init": -3.,
-            #                                         "scale_tril_init": torch.tensor([[10., 0.], [0., 1/.55]])}),
-            #   "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),
             # (nmc, {"N": 132*132, "M": 132, "robust": True}),
             
             # (lfire,

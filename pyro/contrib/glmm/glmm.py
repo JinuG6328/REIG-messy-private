@@ -369,7 +369,6 @@ def bayesian_linear_model(design, w_means={}, w_sqrtlambdas={}, re_group_sizes={
         w = []
         # Allow different names for different coefficient groups
         # Process fixed effects
-        
         for name, w_sqrtlambda in w_sqrtlambdas.items():
             w_mean = w_means[name]
             # Place a normal prior on the regression coefficient
@@ -389,8 +388,6 @@ def bayesian_linear_model(design, w_means={}, w_sqrtlambdas={}, re_group_sizes={
         # Regression coefficient `w` is batch x p
 
         w = broadcast_cat(w)
-        # import pdb
-        # pdb.set_trace()
         new_size = torch.ones(len(w.shape))
         new_size[0] = batch_shape[0]
         new_size = tuple(new_size.int().tolist())

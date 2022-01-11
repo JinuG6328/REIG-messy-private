@@ -25,7 +25,8 @@ __all__ = [
     "posterior_eig",
     "marginal_eig",
     "lfire_eig",
-    "vnmc_eig"
+    "vnmc_eig",
+    "ace_eig"
 ]
 
 
@@ -359,6 +360,21 @@ def nmc_eig(model, design, observation_labels, target_labels=None,
     # return torch.tensor(result).reshape(1,11)
 
 def lambda_cal_scipy(intmed, epsilon, max_bounds = 1e10):
+    intmed = -intmed.numpy()
+    # import pdb
+    # pdb.set_trace()
+    max_intmed = max(intmed)
+    intmed= intmed - max_intmed
+    def lambda_scipy_curry(lam):
+        return lam* epsilon + lam*np.log(np.sum(np.exp(intmed/lam))/len(intmed)) + max_intmed
+    # def lambda_scipy_curry(lam):
+    #     return lam* epsilon + lam*np.log(np.sum(np.exp(intmed/lam))/len(intmed))
+    lam = np.array(1.4)
+    bnds = ((1e-32,max_bounds),)
+    result = minimize(lambda_scipy_curry, lam, method='Nelder-Mead', bounds=bnds)
+    return result 
+
+def lambda_cal_max_scipy(intmed, epsilon, max_bounds = 1e10):
     intmed = -intmed.numpy()
     # import pdb
     # pdb.set_trace()
@@ -900,6 +916,63 @@ def lfire_eig(model, design, observation_labels, target_labels,
         return out.sum(0) / num_theta_samples
 
 
+def ace_eig(model, design, observation_labels, target_labels,
+             num_samples, num_steps, guide, optim, return_history=False,
+             final_design=None, final_num_samples=None):
+    """Estimates the EIG using Variational Nested Monte Carlo (VNMC). The VNMC estimate [1] is
+
+    .. math::
+
+        \\frac{1}{N}\\sum_{n=1}^N \\left[ \\log p(y_n | \\theta_n, d) -
+         \\log \\left(\\frac{1}{M}\\sum_{m=1}^M \\frac{p(\\theta_{mn})p(y_n | \\theta_{mn}, d)}
+         {q(\\theta_{mn} | y_n)} \\right) \\right]
+
+    where :math:`q(\\theta | y)` is the learned variational posterior approximation and
+    :math:`\\theta_n, y_n \\sim p(\\theta, y | d)`, :math:`\\theta_{mn} \\sim q(\\theta|y=y_n)`.
+
+    As :math:`N \\to \\infty` this is an upper bound on EIG. We minimise this upper bound by stochastic gradient
+    descent.
+
+    [1] Foster, Adam, et al. "Variational Bayesian Optimal Experimental Design." arXiv preprint arXiv:1903.05480 (2019).
+
+    :param function model: A pyro model accepting `design` as only argument.
+    :param torch.Tensor design: Tensor representation of design
+    :param list observation_labels: A subset of the sample sites
+        present in `model`. These sites are regarded as future observations
+        and other sites are regarded as latent variables over which a
+        posterior is to be inferred.
+    :param list target_labels: A subset of the sample sites over which the posterior
+        entropy is to be measured.
+    :param tuple num_samples: Number of (:math:`N, M`) samples per iteration.
+    :param int num_steps: Number of optimisation steps.
+    :param function guide: guide family for use in the posterior estimation.
+        The parameters of `guide` are optimised to minimise the VNMC upper bound.
+    :param pyro.optim.Optim optim: Optimiser to use.
+    :param bool return_history: If `True`, also returns a tensor giving the loss function
+        at each step of the optimisation.
+    :param torch.Tensor final_design: The final design tensor to evaluate at. If `None`, uses
+        `design`.
+    :param tuple final_num_samples: The number of (:math:`N, M`) samples to use at the final evaluation, If `None,
+        uses `num_samples`.
+    :return: EIG estimate, optionally includes full optimisation history
+    :rtype: `torch.Tensor` or `tuple`
+    """
+    if isinstance(observation_labels, str):
+        observation_labels = [observation_labels]
+    if isinstance(target_labels, str):
+        target_labels = [target_labels]
+    eig_loss = _ace_eig_loss(model, guide, observation_labels, target_labels)
+    loss = neg_loss(eig_loss)
+    return opt_eig_ape_loss(design, loss, num_samples, num_steps, optim, return_history,
+                            final_design, final_num_samples)
+
+def neg_loss(loss):
+    def new_loss(*args, **kwargs):
+        return (-a for a in loss(*args, **kwargs))
+
+    return new_loss
+
+
 def vnmc_eig(model, design, observation_labels, target_labels,
              num_samples, num_steps, guide, optim, return_history=False,
              final_design=None, final_num_samples=None):
@@ -1176,7 +1249,7 @@ def _lfire_loss(model_marginal, model_conditional, h, observation_labels, target
 
     return loss_fn
 
-def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
+def _ace_eig_loss(model, guide, observation_labels, target_labels):
     
     ### ace but change the name for now.
     def loss_fn(design, num_particles, evaluation=False, **kwargs):
@@ -1190,36 +1263,18 @@ def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
         theta_dict = {l: trace.nodes[l]["value"] for l in target_labels}
 
         trace.compute_log_prob()
-        # prior + #likelihood
-        marginal_terms_cross = sum(trace.nodes[l]["log_prob"] for l in observation_labels)
-        marginal_terms_cross += sum(trace.nodes[l]["log_prob"] for l in target_labels)
-
+        
+        # prior + likelihood
+        marginal_terms_cross = sum(trace.nodes[l]["log_prob"] for l in target_labels).unsqueeze(0)
+        marginal_terms_cross += sum(trace.nodes[l]["log_prob"] for l in observation_labels)
+        
         reexpanded_design = lexpand(expanded_design, M1, M2)
-
-        # import pdb
-        # pdb.set_trace()
-        
-        # reguide_trace = poutine.trace(pyro.condition(guide, data=theta_dict)).get_trace(
-        #     y_dict_unexp, expanded_design, observation_labels, target_labels
-        # )
-        reguide_trace1 = poutine.trace(pyro.condition(guide, data=theta_dict)).get_trace(
-            y_dict, expanded_design, observation_labels, target_labels
+        reguide_trace = poutine.trace(pyro.condition(guide, data=theta_dict)).get_trace(
+            y_dict_unexp, expanded_design, observation_labels, target_labels
         )
-        # reguide_trace2 = poutine.trace(pyro.condition(guide, data=theta_dict)).get_trace(
-        #     y_dict, reexpanded_design, observation_labels, target_labels
-        # )
-        # reguide_trace.compute_log_prob()
-        reguide_trace1.compute_log_prob()
-        # reguide_trace2.compute_log_prob()
-        # posterior distribution
-        # import pdb
-        # pdb.set_trace()
-        # pdlv = torch.mean(sum(reguide_trace.nodes[l]["log_prob"] for l in target_labels), (0,1))
-        # pdlv = sum(reguide_trace.nodes[l]["log_prob"] for l in target_labels)
-        pdlv1 = torch.mean(sum(reguide_trace1.nodes[l]["log_prob"] for l in target_labels), (0,1))
-        # pdlv2 = torch.mean(sum(reguide_trace2.nodes[l]["log_prob"] for l in target_labels),(0,1))
-        
-        marginal_terms_cross -= pdlv1
+        reguide_trace.compute_log_prob()
+
+        marginal_terms_cross -= sum(reguide_trace.nodes[l]["log_prob"] for l in target_labels)
         
         # Sample M times from q(theta | y, d) for each y
         conditional_guide = pyro.condition(guide, data=y_dict)
@@ -1243,39 +1298,84 @@ def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
 
         marginal_terms = torch.cat([lexpand(marginal_terms_cross, 1, 1), marginal_terms_proposal], dim = 1)
         terms = -marginal_terms.logsumexp((0,1)) + math.log(M1*M2 + 1)
-        terms = torch.squeeze(terms, 0)
-        # At eval time, add p(y | theta, d) terms
         if evaluation:
             import pdb
             pdb.set_trace()
             terms += sum(trace.nodes[l]["log_prob"] for l in observation_labels)
+
+            terms1 = terms.detach()
+            nonnan1 = (~torch.isnan(terms1)).sum(0).type_as(terms1)
+            mean_y = torch.squeeze(terms1.sum(0)/nonnan1)
+
+            result_01 =[]
+            result_01_whole = []
+            for i in range(len(mean_y[0])):
+                opt_result = lambda_cal_max_scipy(mean_y[:,i], 0.1)
+                result_01_whole.append(opt_result)
+                result_01.append(-opt_result.fun)
+
+            result_001 = []
+            result_001_whole = []
+            for i in range(len(mean_y[0])):
+                opt_result = lambda_cal_max_scipy(mean_y[:,i], 0.01)
+                result_001_whole.append(opt_result)
+                result_001.append(-opt_result.fun)
+
+            result_0001 =[]
+            result_0001_whole = []
+            for i in range(len(mean_y[0])):
+                opt_result = lambda_cal_max_scipy(mean_y[:,i], 0.001)
+                result_0001_whole.append(opt_result)
+                result_0001.append(-opt_result.fun)
+
+            result_00001 =[]
+            result_00001_whole = []
+            for i in range(len(mean_y[0])):
+                opt_result = lambda_cal_max_scipy(mean_y[:,i], 0.0001)
+                result_00001_whole.append(opt_result)
+                result_00001.append(-opt_result.fun)
+
+            original_result = _safe_mean_terms_2d(terms)[1].detach()
+            true_result = torch.tensor([[1.7640, 4.0205, 4.3078, 4.4455, 4.5153, 4.5402, 4.5267, 4.4715, 4.3578, 4.1317, 3.4544]])
+
+            import pdb
+            pdb.set_trace()
+
+            plt.plot(original_result[0], label = 'ace_eig')
+            plt.plot(true_result[0], 'r', label = 'true_result')
+            plt.plot(result_01, 'k', label = 'robust 0.1')
+            plt.plot(result_001, 'g', label = 'robust 0.01')
+            plt.plot(result_0001, 'b', label = 'robust 0.001')
+            plt.plot(result_00001, 'c', label = 'robust 0.0001')
+
+            plt.legend(loc = 'upper right')
+            plt.show()
 
         return _safe_mean_terms(terms)
 
     return loss_fn
 
 
-def _vnmc_eig_loss_df(model, guide, observation_labels, target_labels):
+def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
     """VNMC loss: to evaluate directly use `vnmc_eig` setting `num_steps=0`."""
 
     def loss_fn(design, num_particles, evaluation=False, **kwargs):
         
         N1, N2, M1, M2 = num_particles
         expanded_design = lexpand(design, N1, N2)
-        import pdb
-        pdb.set_trace()
+      
         # Sample from p(y, theta | d)
         trace = poutine.trace(model).get_trace(expanded_design)
-        y_dict_unexp = {l: trace.nodes[l]["value"] for l in observation_labels}
+        # y_dict_unexp = {l: trace.nodes[l]["value"] for l in observation_labels}
         y_dict = {l: lexpand(trace.nodes[l]["value"], M1, M2) for l in observation_labels}
 
         # Sample M times from q(theta | y, d) for each y
         reexpanded_design = lexpand(expanded_design, M1, M2)
-        # conditional_guide = pyro.condition(guide, data=y_dict)
-        # guide_trace = poutine.trace(conditional_guide).get_trace(
-        #     y_dict, reexpanded_design, observation_labels, target_labels)
-        guide_trace = poutine.trace(guide).get_trace(
-            y_dict_unexp, reexpanded_design, observation_labels, target_labels)
+        conditional_guide = pyro.condition(guide, data=y_dict)
+        guide_trace = poutine.trace(conditional_guide).get_trace(
+            y_dict, reexpanded_design, observation_labels, target_labels)
+        # guide_trace = poutine.trace(guide).get_trace(
+        #     y_dict_unexp, reexpanded_design, observation_labels, target_labels)
         theta_y_dict = {l: guide_trace.nodes[l]["value"] for l in target_labels}
         theta_y_dict.update(y_dict)
         guide_trace.compute_log_prob()
@@ -1285,8 +1385,6 @@ def _vnmc_eig_loss_df(model, guide, observation_labels, target_labels):
         model_trace = poutine.trace(modelp).get_trace(reexpanded_design)
         model_trace.compute_log_prob()
 
-        import pdb
-        pdb.set_trace()
         # posterior, prior, likelihood
         terms = -sum(guide_trace.nodes[l]["log_prob"] for l in target_labels)
         terms += sum(model_trace.nodes[l]["log_prob"] for l in target_labels)
