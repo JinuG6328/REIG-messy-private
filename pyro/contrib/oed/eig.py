@@ -341,8 +341,6 @@ def nmc_eig(model, design, observation_labels, target_labels=None,
         result_00001_whole.append(opt_result)
         result_00001.append(-opt_result.fun)
 
-
-
     import pdb
     pdb.set_trace()
     plt.plot(original_result[0], label = 'nmc_eig_prior')
@@ -361,36 +359,28 @@ def nmc_eig(model, design, observation_labels, target_labels=None,
 
 def lambda_cal_scipy(intmed, epsilon, max_bounds = 1e10):
     intmed = -intmed.numpy()
-    # import pdb
-    # pdb.set_trace()
     max_intmed = max(intmed)
     intmed= intmed - max_intmed
     def lambda_scipy_curry(lam):
         return lam* epsilon + lam*np.log(np.sum(np.exp(intmed/lam))/len(intmed)) + max_intmed
-    # def lambda_scipy_curry(lam):
-    #     return lam* epsilon + lam*np.log(np.sum(np.exp(intmed/lam))/len(intmed))
     lam = np.array(1.4)
     bnds = ((1e-32,max_bounds),)
     result = minimize(lambda_scipy_curry, lam, method='Nelder-Mead', bounds=bnds)
     return result 
 
 def lambda_cal_max_scipy(intmed, epsilon, max_bounds = 1e10):
-    intmed = -intmed.numpy()
-    # import pdb
-    # pdb.set_trace()
+    intmed = intmed.numpy()
     max_intmed = max(intmed)
     intmed= intmed - max_intmed
     def lambda_scipy_curry(lam):
         return lam* epsilon + lam*np.log(np.sum(np.exp(intmed/lam))/len(intmed)) + max_intmed
-    # def lambda_scipy_curry(lam):
-    #     return lam* epsilon + lam*np.log(np.sum(np.exp(intmed/lam))/len(intmed))
     lam = np.array(1.4)
     bnds = ((1e-32,max_bounds),)
     result = minimize(lambda_scipy_curry, lam, method='Nelder-Mead', bounds=bnds)
     return result 
 
 
-def nmc_eig_V2(model, design, observation_labels, target_labels=None,
+def nmc_eig_jd(model, design, observation_labels, target_labels=None,
             N=100, M=10, M_prime=None, independent_priors=False, N_seq=1, robust = False):
     """
    Nested Monte Carlo estimate of the expected information
@@ -1263,17 +1253,19 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
         theta_dict = {l: trace.nodes[l]["value"] for l in target_labels}
 
         trace.compute_log_prob()
-        
         # prior + likelihood
-        marginal_terms_cross = sum(trace.nodes[l]["log_prob"] for l in target_labels).unsqueeze(0)
-        marginal_terms_cross += sum(trace.nodes[l]["log_prob"] for l in observation_labels)
+        asd = sum(trace.nodes[l]["log_prob"] for l in observation_labels)
+        sdf = sum(trace.nodes[l]["log_prob"] for l in target_labels)
+        marginal_terms_cross = sum(trace.nodes[l]["log_prob"] for l in observation_labels)
+        marginal_terms_cross += sum(trace.nodes[l]["log_prob"] for l in target_labels)
+        
         
         reexpanded_design = lexpand(expanded_design, M1, M2)
         reguide_trace = poutine.trace(pyro.condition(guide, data=theta_dict)).get_trace(
             y_dict_unexp, expanded_design, observation_labels, target_labels
         )
         reguide_trace.compute_log_prob()
-
+        asdf = sum(reguide_trace.nodes[l]["log_prob"] for l in target_labels)
         marginal_terms_cross -= sum(reguide_trace.nodes[l]["log_prob"] for l in target_labels)
         
         # Sample M times from q(theta | y, d) for each y
@@ -1312,28 +1304,28 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
             for i in range(len(mean_y[0])):
                 opt_result = lambda_cal_max_scipy(mean_y[:,i], 0.1)
                 result_01_whole.append(opt_result)
-                result_01.append(-opt_result.fun)
+                result_01.append(opt_result.fun)
 
             result_001 = []
             result_001_whole = []
             for i in range(len(mean_y[0])):
                 opt_result = lambda_cal_max_scipy(mean_y[:,i], 0.01)
                 result_001_whole.append(opt_result)
-                result_001.append(-opt_result.fun)
+                result_001.append(opt_result.fun)
 
             result_0001 =[]
             result_0001_whole = []
             for i in range(len(mean_y[0])):
                 opt_result = lambda_cal_max_scipy(mean_y[:,i], 0.001)
                 result_0001_whole.append(opt_result)
-                result_0001.append(-opt_result.fun)
+                result_0001.append(opt_result.fun)
 
             result_00001 =[]
             result_00001_whole = []
             for i in range(len(mean_y[0])):
                 opt_result = lambda_cal_max_scipy(mean_y[:,i], 0.0001)
                 result_00001_whole.append(opt_result)
-                result_00001.append(-opt_result.fun)
+                result_00001.append(opt_result.fun)
 
             original_result = _safe_mean_terms_2d(terms)[1].detach()
             true_result = torch.tensor([[1.7640, 4.0205, 4.3078, 4.4455, 4.5153, 4.5402, 4.5267, 4.4715, 4.3578, 4.1317, 3.4544]])
@@ -1396,11 +1388,14 @@ def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
         # At eval time, add p(y | theta, d) terms
         if evaluation:
             trace.compute_log_prob()
+            terms += sum(trace.nodes[l]["log_prob"] for l in observation_labels)
+            
             import pdb
             pdb.set_trace()
-            likelihood = sum(trace.nodes[l]["log_prob"] for l in observation_labels)
 
-            terms += likelihood
+            ####################################################
+            #### Ambiguity set near the prior distribution #####
+            ####################################################
 
             terms1 = terms.detach()
             nonnan1 = (~torch.isnan(terms1)).sum(0).type_as(terms1)
@@ -1446,10 +1441,12 @@ def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
             plt.plot(result_001, 'g', label = 'robust 0.01')
             plt.plot(result_0001, 'b', label = 'robust 0.001')
             plt.plot(result_00001, 'c', label = 'robust 0.0001')
-
             plt.legend(loc = 'upper right')
             plt.show()
 
+            ####################################################
+            #### Ambiguity set near the joint distribution #####
+            ####################################################
 
         return _safe_mean_terms_2d(terms)
 
