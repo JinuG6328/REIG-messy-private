@@ -304,8 +304,9 @@ def nmc_eig(model, design, observation_labels, target_labels=None,
     nonnan = (~torch.isnan(terms)).sum((0,1)).type_as(terms)
     terms[torch.isnan(terms)] = 0.
     original_result = terms.sum((0,1))/nonnan
-    true_result = torch.tensor([[1.7640, 4.0205, 4.3078, 4.4455, 4.5153, 4.5402, 4.5267, 4.4715, 4.3578,
-         4.1317, 3.4544]])
+
+    # true_result = torch.tensor([[1.7640, 4.0205, 4.3078, 4.4455, 4.5153, 4.5402, 4.5267, 4.4715, 4.3578,
+    #      4.1317, 3.4544]])
 
     import pdb
     pdb.set_trace()
@@ -1328,13 +1329,15 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
                 result_00001.append(opt_result.fun)
 
             original_result = _safe_mean_terms_2d(terms)[1].detach()
-            true_result = torch.tensor([[1.7640, 4.0205, 4.3078, 4.4455, 4.5153, 4.5402, 4.5267, 4.4715, 4.3578, 4.1317, 3.4544]])
-
+            true_result = torch.tensor([ 9.4683e-02,  2.0685e-01,  3.8601e-01,  6.6473e-01,  7.2691e-01,
+         3.3955e-01, -2.7518e+00, -1.3657e+01, -5.1344e+01, -2.9789e+02,
+        -5.7348e+02, -3.7537e+02, -3.6712e+02, -3.9280e+02, -4.3614e+02,
+        -4.9693e+02, -5.5162e+02, -5.9986e+02, -6.4529e+02, -6.8909e+02])
             import pdb
             pdb.set_trace()
 
             plt.plot(original_result[0], label = 'ace_eig')
-            plt.plot(true_result[0], 'r', label = 'true_result')
+            plt.plot(true_result, 'r', label = 'true_result')
             plt.plot(result_01, 'k', label = 'robust 0.1')
             plt.plot(result_001, 'g', label = 'robust 0.01')
             plt.plot(result_0001, 'b', label = 'robust 0.001')
@@ -1343,7 +1346,7 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
             plt.legend(loc = 'upper right')
             plt.show()
 
-        return _safe_mean_terms(terms)
+        return _safe_mean_terms_2d(terms)
 
     return loss_fn
 
@@ -1430,20 +1433,25 @@ def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
                 result_00001.append(-opt_result.fun)
 
             original_result = _safe_mean_terms_2d(terms)[1].detach()
-            true_result = torch.tensor([[1.7640, 4.0205, 4.3078, 4.4455, 4.5153, 4.5402, 4.5267, 4.4715, 4.3578, 4.1317, 3.4544]])
+            true_result = torch.tensor([ 9.4683e-02,  2.0685e-01,  3.8601e-01,  6.6473e-01,  7.2691e-01,
+         3.3955e-01, -2.7518e+00, -1.3657e+01, -5.1344e+01, -2.9789e+02,
+        -5.7348e+02, -3.7537e+02, -3.6712e+02, -3.9280e+02, -4.3614e+02,
+        -4.9693e+02, -5.5162e+02, -5.9986e+02, -6.4529e+02, -6.8909e+02])
+            # true_result = torch.tensor([[1.7640, 4.0205, 4.3078, 4.4455, 4.5153, 4.5402, 4.5267, 4.4715, 4.3578, 4.1317, 3.4544]])
 
             import pdb
             pdb.set_trace()
 
             plt.plot(original_result[0], label = 'vnmc_eig')
-            plt.plot(true_result[0], 'r', label = 'true_result')
+            plt.plot(true_result, 'r', label = 'true_result')
             plt.plot(result_01, 'k', label = 'robust 0.1')
             plt.plot(result_001, 'g', label = 'robust 0.01')
             plt.plot(result_0001, 'b', label = 'robust 0.001')
             plt.plot(result_00001, 'c', label = 'robust 0.0001')
             plt.legend(loc = 'upper right')
             plt.show()
-
+            import pdb
+            pdb.set_trace()
             ####################################################
             #### Ambiguity set near the joint distribution #####
             ####################################################

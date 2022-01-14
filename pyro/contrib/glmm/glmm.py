@@ -171,8 +171,12 @@ def sigmoid_location_model(loc_mean, loc_sd, multiplier, observation_sd, loc_lab
     def model(design):
         batch_shape = design.shape[:-2]
         with ExitStack() as stack:
-            for plate in iter_plates_to_shape(batch_shape):
+            batch_shape_ = batch_shape[1:]
+
+            for plate in iter_plates_to_shape(batch_shape_):
                 stack.enter_context(plate)
+            import pdb
+            pdb.set_trace()
             loc_shape = batch_shape + (design.shape[-1],)
             loc = pyro.sample(loc_label, dist.Normal(loc_mean.expand(loc_shape),
                                                      loc_sd.expand(loc_shape)).to_event(1))
