@@ -253,9 +253,9 @@ def nmc_eig(model, design, observation_labels, target_labels=None,
     # Take N samples of the model
     # expanded_design = lexpand(design, N)  # N copies of the model
     # trace = poutine.trace(model).get_trace(expanded_design)
-    
-    y_design = lexpand(design, N2)  # N2 copies of the prior
-    expanded_design = lexpand(y_design, N1) # N1 copies of the likelihood
+    import pdb
+    pdb.set_trace()
+    expanded_design = lexpand(design, N1, N2) # N1 copies of the likelihood
     trace = poutine.trace(model).get_trace(expanded_design)
     trace.compute_log_prob()
 
@@ -1363,7 +1363,8 @@ def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
         trace = poutine.trace(model).get_trace(expanded_design)
         # y_dict_unexp = {l: trace.nodes[l]["value"] for l in observation_labels}
         y_dict = {l: lexpand(trace.nodes[l]["value"], M1, M2) for l in observation_labels}
-
+        import pdb
+        pdb.set_trace()
         # Sample M times from q(theta | y, d) for each y
         reexpanded_design = lexpand(expanded_design, M1, M2)
         conditional_guide = pyro.condition(guide, data=y_dict)

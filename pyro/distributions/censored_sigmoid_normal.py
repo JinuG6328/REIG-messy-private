@@ -6,11 +6,13 @@ from pyro.distributions.torch import Normal, TransformedDistribution
 from pyro.distributions.torch_distribution import TorchDistribution
 from pyro.util import is_bad
 
+import matplotlib.pyplot as plt
 
 class CensoredSigmoidNormal(TorchDistribution):
 
     def __init__(self, loc, scale, upper_lim, lower_lim, validate_args=None):
-
+        # import pdb
+        # pdb.set_trace()
         normal = Normal(loc, scale, validate_args=validate_args)
         self.transform = SigmoidTransform()
         self.base_dist = TransformedDistribution(normal, [self.transform])
@@ -23,6 +25,8 @@ class CensoredSigmoidNormal(TorchDistribution):
                                                     validate_args=validate_args)
 
     def expand(self, batch_shape, _instance=None):
+        # import pdb
+        # pdb.set_trace()
         new = self._get_checked_instance(CensoredSigmoidNormal, _instance)
         batch_shape = torch.Size(batch_shape)
         new.upper_lim = self.upper_lim
@@ -34,6 +38,8 @@ class CensoredSigmoidNormal(TorchDistribution):
         return new
 
     def z(self, value):
+        # import pdb
+        # pdb.set_trace()
         return (self.transform.inv(value) - self.base_dist.base_dist.loc) / self.base_dist.base_dist.scale
 
     @constraints.dependent_property
@@ -41,6 +47,8 @@ class CensoredSigmoidNormal(TorchDistribution):
         raise NotImplementedError
 
     def sample(self, sample_shape=torch.Size()):
+        import pdb
+        pdb.set_trace()
         with torch.no_grad():
             x = self.base_dist.sample(sample_shape)
             x[x > self.upper_lim] = self.upper_lim
@@ -48,6 +56,8 @@ class CensoredSigmoidNormal(TorchDistribution):
             return x
 
     def rsample(self, sample_shape=torch.Size()):
+        # import pdb
+        # pdb.set_trace()
         x = self.base_dist.sample(sample_shape)
         x[x > self.upper_lim] = self.upper_lim
         x[x < self.lower_lim] = self.lower_lim
@@ -66,6 +76,8 @@ class CensoredSigmoidNormal(TorchDistribution):
         **Note**: `log_prob` scores from distributions with different censoring are not
         comparable.
         """
+        import pdb
+        pdb.set_trace()
         log_prob = self.base_dist.log_prob(value)
 
         # To compute the log cdf, we use log(cdf), except where it would give -inf
@@ -90,7 +102,8 @@ class CensoredSigmoidNormal(TorchDistribution):
             raise ArithmeticError("NaN in upper cdf {}".format(upper_cdf))
         if is_bad(lower_cdf):
             raise ArithmeticError("NaN in lower cdf {}".format(lower_cdf))
-
+        import pdb
+        pdb.set_trace()
         # Fill in the log_prob as the log_cdf in appropriate places
         log_prob[value == self.upper_lim] = upper_cdf.expand_as(log_prob)[value == self.upper_lim]
         log_prob[value > self.upper_lim] = float('-inf')
@@ -102,6 +115,8 @@ class CensoredSigmoidNormal(TorchDistribution):
         return log_prob
 
     def cdf(self, value):
+        import pdb
+        pdb.set_trace()
         if self._validate_args:
             self.base_dist._validate_sample(value)
         cdf = self.base_dist.cdf(value)
