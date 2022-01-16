@@ -45,6 +45,8 @@ def logistic_extrapolation_ground_truth(model, design, observation_labels, targe
     if isinstance(target_labels, str):
         target_labels = [target_labels]
 
+    import pdb
+    pdb.set_trace()
     expanded_design = lexpand(design, num_samples, 1)  # N copies of the model
     shape = list(design.shape[:-1])
     expanded_yspace = {k: rexpand(y, *shape) for k, y in ythetaspace.items()}
@@ -79,19 +81,23 @@ def lm_H_prior(model, design, observation_labels, target_labels):
 def mc_H_prior(model, design, observation_labels, target_labels, num_samples=1000):
     if isinstance(target_labels, str):
         target_labels = [target_labels]
-
-    expanded_design = lexpand(design, num_samples)
+    import pdb
+    pdb.set_trace()
+    expanded_design = lexpand(design, 1, num_samples)
     trace = pyro.poutine.trace(model).get_trace(expanded_design)
     trace.compute_log_prob()
     lp = sum(trace.nodes[l]["log_prob"] for l in target_labels)
+    import pdb
+    pdb.set_trace()
     return -lp.sum(0)/num_samples
 
 
 def extrap_H_prior(model, design, observation_labels, target_labels, num_samples=10000):
     if isinstance(target_labels, str):
         target_labels = [target_labels]
-
-    expanded_design = lexpand(design, num_samples)
+    import pdb
+    pdb.set_trace()
+    expanded_design = lexpand(design, 1, num_samples)
     cm = pyro.condition(model, {"y": torch.ones(expanded_design.shape[:-1])})
     trace = pyro.poutine.trace(cm).get_trace(expanded_design)
     trace.compute_log_prob()

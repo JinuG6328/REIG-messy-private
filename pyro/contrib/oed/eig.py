@@ -253,8 +253,6 @@ def nmc_eig(model, design, observation_labels, target_labels=None,
     # Take N samples of the model
     # expanded_design = lexpand(design, N)  # N copies of the model
     # trace = poutine.trace(model).get_trace(expanded_design)
-    import pdb
-    pdb.set_trace()
     expanded_design = lexpand(design, N1, N2) # N1 copies of the likelihood
     trace = poutine.trace(model).get_trace(expanded_design)
     trace.compute_log_prob()
@@ -305,12 +303,6 @@ def nmc_eig(model, design, observation_labels, target_labels=None,
     terms[torch.isnan(terms)] = 0.
     original_result = terms.sum((0,1))/nonnan
 
-    # true_result = torch.tensor([[1.7640, 4.0205, 4.3078, 4.4455, 4.5153, 4.5402, 4.5267, 4.4715, 4.3578,
-    #      4.1317, 3.4544]])
-
-    import pdb
-    pdb.set_trace()
-
     nonnan1 = (~torch.isnan(terms1)).sum((0)).type_as(terms1)
     mean_y = torch.squeeze(terms1.sum(0)/nonnan1)
 
@@ -342,20 +334,20 @@ def nmc_eig(model, design, observation_labels, target_labels=None,
         result_00001_whole.append(opt_result)
         result_00001.append(-opt_result.fun)
 
-    import pdb
-    pdb.set_trace()
     plt.plot(original_result[0], label = 'nmc_eig_prior')
-    plt.plot(true_result[0], 'r', label = 'true_result')
-    plt.plot(result_01, 'k', label = 'robust 0.1')
+    # plt.plot(true_result[0], 'r', label = 'true_result')
+    # plt.plot(result_01, 'k', label = 'robust 0.1')
     plt.plot(result_001, 'g', label = 'robust 0.01')
     plt.plot(result_0001, 'b', label = 'robust 0.001')
     plt.plot(result_00001, 'c', label = 'robust 0.0001')
 
     plt.legend(loc = 'upper right')
-    plt.show()
+    # plt.show()
     ## lambda ambiguity set ##
-    
-    return terms.sum(0)/nonnan
+    # import pdb
+    # pdb.set_trace()
+    return torch.sum(terms,(0,1))/nonnan
+    # return torch.tensor(result_0001)
     # return torch.tensor(result).reshape(1,11)
 
 def lambda_cal_scipy(intmed, epsilon, max_bounds = 1e10):
@@ -1119,9 +1111,8 @@ def _posterior_loss(model, guide, observation_labels, target_labels, analytic_en
     """Posterior loss: to evaluate directly use `posterior_eig` setting `num_steps=0`, `eig=False`."""
 
     def loss_fn(design, num_particles, evaluation=False, **kwargs):
-
-        expanded_design = lexpand(design, num_particles)
-
+        N1, N2 = num_particles
+        expanded_design = lexpand(design, N1, N2)
         # Sample from p(y, theta | d)
         trace = poutine.trace(model).get_trace(expanded_design)
         y_dict = {l: trace.nodes[l]["value"] for l in observation_labels}
@@ -1133,14 +1124,18 @@ def _posterior_loss(model, guide, observation_labels, target_labels, analytic_en
             y_dict, expanded_design, observation_labels, target_labels)
         cond_trace.compute_log_prob()
         if evaluation and analytic_entropy:
+            import pdb
+            pdb.set_trace()
             loss = mean_field_entropy(
                 guide, [y_dict, expanded_design, observation_labels, target_labels],
                 whitelist=target_labels).sum(0) / num_particles
             agg_loss = loss.sum()
         else:
             terms = -sum(cond_trace.nodes[l]["log_prob"] for l in target_labels)
-            agg_loss, loss = _safe_mean_terms(terms)
-
+            agg_loss, loss = _safe_mean_terms_2d(terms)
+        if evaluation:
+            import pdb
+            pdb.set_trace()
         return agg_loss, loss
 
     return loss_fn
@@ -1150,8 +1145,11 @@ def _marginal_loss(model, guide, observation_labels, target_labels):
     """Marginal loss: to evaluate directly use `marginal_eig` setting `num_steps=0`."""
 
     def loss_fn(design, num_particles, evaluation=False, **kwargs):
+        # import pdb
+        # pdb.set_trace()
+        N1, N2 = num_particles
 
-        expanded_design = lexpand(design, num_particles)
+        expanded_design = lexpand(design, N1, N2)
 
         # Sample from p(y | d)
         trace = poutine.trace(model).get_trace(expanded_design)
@@ -1164,13 +1162,12 @@ def _marginal_loss(model, guide, observation_labels, target_labels):
         cond_trace.compute_log_prob()
 
         terms = -sum(cond_trace.nodes[l]["log_prob"] for l in observation_labels)
-
         # At eval time, add p(y | theta, d) terms
         if evaluation:
             trace.compute_log_prob()
             terms += sum(trace.nodes[l]["log_prob"] for l in observation_labels)
 
-        return _safe_mean_terms(terms)
+        return _safe_mean_terms_2d(terms)
 
     return loss_fn
 
@@ -1292,8 +1289,8 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
         marginal_terms = torch.cat([lexpand(marginal_terms_cross, 1, 1), marginal_terms_proposal], dim = 1)
         terms = -marginal_terms.logsumexp((0,1)) + math.log(M1*M2 + 1)
         if evaluation:
-            import pdb
-            pdb.set_trace()
+            # import pdb
+            # pdb.set_trace()
             terms += sum(trace.nodes[l]["log_prob"] for l in observation_labels)
 
             terms1 = terms.detach()
@@ -1329,24 +1326,29 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
                 result_00001.append(opt_result.fun)
 
             original_result = _safe_mean_terms_2d(terms)[1].detach()
-            true_result = torch.tensor([ 9.4683e-02,  2.0685e-01,  3.8601e-01,  6.6473e-01,  7.2691e-01,
-         3.3955e-01, -2.7518e+00, -1.3657e+01, -5.1344e+01, -2.9789e+02,
-        -5.7348e+02, -3.7537e+02, -3.6712e+02, -3.9280e+02, -4.3614e+02,
-        -4.9693e+02, -5.5162e+02, -5.9986e+02, -6.4529e+02, -6.8909e+02])
-            import pdb
-            pdb.set_trace()
+        #     true_result = torch.tensor([ 9.4683e-02,  2.0685e-01,  3.8601e-01,  6.6473e-01,  7.2691e-01,
+        #  3.3955e-01, -2.7518e+00, -1.3657e+01, -5.1344e+01, -2.9789e+02,
+        # -5.7348e+02, -3.7537e+02, -3.6712e+02, -3.9280e+02, -4.3614e+02,
+        # -4.9693e+02, -5.5162e+02, -5.9986e+02, -6.4529e+02, -6.8909e+02])
+            # import pdb
+            # pdb.set_trace()
 
             plt.plot(original_result[0], label = 'ace_eig')
-            plt.plot(true_result, 'r', label = 'true_result')
+            # plt.plot(true_result, 'r', label = 'true_result')
             plt.plot(result_01, 'k', label = 'robust 0.1')
             plt.plot(result_001, 'g', label = 'robust 0.01')
             plt.plot(result_0001, 'b', label = 'robust 0.001')
             plt.plot(result_00001, 'c', label = 'robust 0.0001')
 
             plt.legend(loc = 'upper right')
-            plt.show()
+            # plt.show()
 
+            # return result_0001
+            import pdb
+            pdb.set_trace()
+            return _safe_mean_terms_2d(-terms)
         return _safe_mean_terms_2d(terms)
+
 
     return loss_fn
 
@@ -1363,8 +1365,8 @@ def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
         trace = poutine.trace(model).get_trace(expanded_design)
         # y_dict_unexp = {l: trace.nodes[l]["value"] for l in observation_labels}
         y_dict = {l: lexpand(trace.nodes[l]["value"], M1, M2) for l in observation_labels}
-        import pdb
-        pdb.set_trace()
+        # import pdb
+        # pdb.set_trace()
         # Sample M times from q(theta | y, d) for each y
         reexpanded_design = lexpand(expanded_design, M1, M2)
         conditional_guide = pyro.condition(guide, data=y_dict)
@@ -1394,9 +1396,6 @@ def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
             trace.compute_log_prob()
             terms += sum(trace.nodes[l]["log_prob"] for l in observation_labels)
             
-            import pdb
-            pdb.set_trace()
-
             ####################################################
             #### Ambiguity set near the prior distribution #####
             ####################################################
@@ -1434,29 +1433,26 @@ def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
                 result_00001.append(-opt_result.fun)
 
             original_result = _safe_mean_terms_2d(terms)[1].detach()
-            true_result = torch.tensor([ 9.4683e-02,  2.0685e-01,  3.8601e-01,  6.6473e-01,  7.2691e-01,
-         3.3955e-01, -2.7518e+00, -1.3657e+01, -5.1344e+01, -2.9789e+02,
-        -5.7348e+02, -3.7537e+02, -3.6712e+02, -3.9280e+02, -4.3614e+02,
-        -4.9693e+02, -5.5162e+02, -5.9986e+02, -6.4529e+02, -6.8909e+02])
+        #     true_result = torch.tensor([ 9.4683e-02,  2.0685e-01,  3.8601e-01,  6.6473e-01,  7.2691e-01,
+        #  3.3955e-01, -2.7518e+00, -1.3657e+01, -5.1344e+01, -2.9789e+02,
+        # -5.7348e+02, -3.7537e+02, -3.6712e+02, -3.9280e+02, -4.3614e+02,
+        # -4.9693e+02, -5.5162e+02, -5.9986e+02, -6.4529e+02, -6.8909e+02])
             # true_result = torch.tensor([[1.7640, 4.0205, 4.3078, 4.4455, 4.5153, 4.5402, 4.5267, 4.4715, 4.3578, 4.1317, 3.4544]])
 
-            import pdb
-            pdb.set_trace()
-
             plt.plot(original_result[0], label = 'vnmc_eig')
-            plt.plot(true_result, 'r', label = 'true_result')
+            # plt.plot(true_result, 'r', label = 'true_result')
             plt.plot(result_01, 'k', label = 'robust 0.1')
             plt.plot(result_001, 'g', label = 'robust 0.01')
             plt.plot(result_0001, 'b', label = 'robust 0.001')
             plt.plot(result_00001, 'c', label = 'robust 0.0001')
             plt.legend(loc = 'upper right')
-            plt.show()
-            import pdb
-            pdb.set_trace()
+            # plt.show()
+            # import pdb
+            # pdb.set_trace()
             ####################################################
             #### Ambiguity set near the joint distribution #####
             ####################################################
-
+            # return result_0001
         return _safe_mean_terms_2d(terms)
 
     return loss_fn
@@ -1603,26 +1599,6 @@ def _vnmc_eig_loss_true(model, guide, observation_labels, target_labels):
         return _safe_mean_terms(terms)
 
     return loss_fn
-
-# # define the function with currying
-# def lambda_cal_curry(intmed, epsilon, max_bounds = 1e10):
-#     intmed = np.exp(intmed)
-#     intmed = intmed.reshape(10,11)
-#     def lambda_scipy_curry(lam):
-#         return lam* epsilon + np.sum(np.power(intmed, -lam)) 
-#     lam = np.array(2)
-#     result = sc.minimize(lambda_scipy_curry, lam)
-#     return result 
-
-# # define the function with currying and pytorch minimize
-# def lambda_cal_curry_torch(intmed, epsilon):
-#     intmed = torch.exp(intmed)
-#     intmed = intmed.reshape(10,11)
-#     def lambda_torch_curry(lam):
-#         return lam* epsilon + torch.sum(torch.pow(intmed[0], -lam)) 
-#     lam = torch.tensor(2.)
-#     result = minimize(lambda_torch_curry, lam, method='newton-cg')
-#     return result 
 
 def elbo(model, guide, data, observation_labels, target_labels):
 
