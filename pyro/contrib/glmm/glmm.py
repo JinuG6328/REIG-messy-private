@@ -20,7 +20,7 @@ def known_covariance_linear_model(coef_means, coef_sds, observation_sd,
                                   coef_labels="w", observation_label="y"):
     # import pdb
     # pdb.set_trace()
-    if not isinstance(coef_means, list):
+    if not isinstcance(coef_means, list):
         coef_means = [coef_means]
     if not isinstance(coef_sds, list):
         coef_sds = [coef_sds]
@@ -170,33 +170,21 @@ def sigmoid_location_model(loc_mean, loc_sd, multiplier, observation_sd, loc_lab
                            nonuniform_noise=True):
     def model(design):
         batch_shape = design.shape[:-2]
-        repeat = batch_shape[0]
-        design_ = design[0]
         with ExitStack() as stack:
             batch_shape_ = batch_shape[1:]
 
             for plate in iter_plates_to_shape(batch_shape_):
                 stack.enter_context(plate)
 
-            import pdb
-            pdb.set_trace()
-            loc_shape = batch_shape_ + (design_.shape[-1],)
+            loc_shape = batch_shape_ + (design.shape[-1],)
             loc = pyro.sample(loc_label, dist.Normal(loc_mean.expand(loc_shape),
                                                      loc_sd.expand(loc_shape)).to_event(1))
             
-            mean = rvv(design_, multiplier) - loc
+            mean = rvv(design, multiplier) - loc
             if nonuniform_noise:
-                sd = observation_sd * torch.sqrt(1. + torch.abs(rvv(design_, multiplier)))
+                sd = observation_sd * torch.sqrt(1. + torch.abs(rvv(design, multiplier)))
             else:
                 sd = observation_sd
-
-            new_size = torch.ones(len(mean.shape))
-            new_size[0] = batch_shape[0]
-            new_size = tuple(new_size.int().tolist())
-            mean = mean.repeat(new_size)
-            mean = mean.reshape(batch_shape + (design_.shape[-1],))
-            sd = sd.repeat(new_size)
-            sd = sd.reshape(batch_shape + (design_.shape[-1],))
 
             emission_dist = dist.CensoredSigmoidNormal(mean, sd, 1 - epsilon, epsilon, validate_args=False).to_event(1)
             y = pyro.sample(observation_label, emission_dist)
