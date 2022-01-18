@@ -342,10 +342,10 @@ def nmc_eig(model, design, observation_labels, target_labels=None,
     plt.plot(result_00001, 'c', label = 'robust 0.0001')
 
     plt.legend(loc = 'upper right')
-    # plt.show()
+    plt.show()
     ## lambda ambiguity set ##
-    # import pdb
-    # pdb.set_trace()
+    import pdb
+    pdb.set_trace()
     return torch.sum(terms,(0,1))/nonnan
     # return torch.tensor(result_0001)
     # return torch.tensor(result).reshape(1,11)
@@ -1341,7 +1341,7 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
             plt.plot(result_00001, 'c', label = 'robust 0.0001')
 
             plt.legend(loc = 'upper right')
-            # plt.show()
+            plt.show()
 
             # return result_0001
             import pdb
@@ -1446,9 +1446,9 @@ def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
             plt.plot(result_0001, 'b', label = 'robust 0.001')
             plt.plot(result_00001, 'c', label = 'robust 0.0001')
             plt.legend(loc = 'upper right')
-            # plt.show()
-            # import pdb
-            # pdb.set_trace()
+            plt.show()
+            import pdb
+            pdb.set_trace()
             ####################################################
             #### Ambiguity set near the joint distribution #####
             ####################################################
@@ -1582,8 +1582,8 @@ def _vnmc_eig_loss_true(model, guide, observation_labels, target_labels):
             # true_result = torch.tensor([[2.3076, 2.2486, 2.0582, 1.6836, 1.0331, 1.0331, 1.6836, 2.0582, 2.2486, 2.3076]])
 
             plt.plot(vnmc_result, 'k', label = 'vnmc_eig')
-            import pdb
-            pdb.set_trace()
+            # import pdb
+            # pdb.set_trace()
             plt.plot(vnmc_result_lb, 'r', label = 'vnmc_eig_lb')
             # plt.plot(true_result[0], 'r', label = 'true_result')
             plt.plot(result_01, 'm', label = 'robust 0.1')

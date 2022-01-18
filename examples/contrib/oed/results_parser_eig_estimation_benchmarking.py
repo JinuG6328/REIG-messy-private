@@ -26,7 +26,8 @@ COLOURS = {
            "LFIRE 2": [.78, .40, .8],
            "VNMC": [106/255, 61/255, 154/255],
            "Laplace": [255/255, 127/255, 0],
-           "Donsker-Varadhan": [.44, .44, .44]
+           # "Donsker-Varadhan": [.44, .44, .44].
+           "ACE": [.44, .44, .44]
 }
 MARKERS = {
            "Ground truth": 'x',
@@ -43,7 +44,8 @@ MARKERS = {
            "LFIRE 2": 'D',
            "VNMC": '+',
            "Laplace": '*',
-           "Donsker-Varadhan": "^"
+           # "Donsker-Varadhan": "^"
+           "ACE": "^"
 }
 
 
@@ -130,6 +132,9 @@ def main(fnames, findices, plot):
                      for case, d in results_dict.items()}
         else:
             truth = defaultdict(lambda: 0)
+        import pdb
+        pdb.set_trace()
+        
         bias_var = {case: OrderedDict([
                         (estimator, bias_variance((torch.cat([v[run] for run in v]) - truth[case]).detach().numpy()))
                         for estimator, v in sorted(d.items())])

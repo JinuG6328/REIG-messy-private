@@ -11,6 +11,7 @@ import pyro
 import pyro.distributions as dist
 from pyro.contrib.util import rmv, rvv, iter_plates_to_shape
 
+import math
 
 # TODO read from torch float spec
 epsilon = torch.tensor(2**-24)
@@ -20,7 +21,7 @@ def known_covariance_linear_model(coef_means, coef_sds, observation_sd,
                                   coef_labels="w", observation_label="y"):
     # import pdb
     # pdb.set_trace()
-    if not isinstcance(coef_means, list):
+    if not isinstance(coef_means, list):
         coef_means = [coef_means]
     if not isinstance(coef_sds, list):
         coef_sds = [coef_sds]
@@ -181,11 +182,18 @@ def sigmoid_location_model(loc_mean, loc_sd, multiplier, observation_sd, loc_lab
                                                      loc_sd.expand(loc_shape)).to_event(1))
             
             mean = rvv(design, multiplier) - loc
+
             if nonuniform_noise:
                 sd = observation_sd * torch.sqrt(1. + torch.abs(rvv(design, multiplier)))
             else:
                 sd = observation_sd
 
+            ## here
+            eps = 20
+            # import pdb
+            # pdb.set_trace()
+            mean += math.sqrt(eps*2)*sd
+            
             emission_dist = dist.CensoredSigmoidNormal(mean, sd, 1 - epsilon, epsilon, validate_args=False).to_event(1)
             y = pyro.sample(observation_label, emission_dist)
             return y
@@ -193,6 +201,8 @@ def sigmoid_location_model(loc_mean, loc_sd, multiplier, observation_sd, loc_lab
     model.w_sizes = {loc_label: 1}
     model.observation_label = observation_label
     return model
+
+# kl(p,q) = log s_2/s_1  + (s_1^2 + (mu1-mu2)^2) / 2 s_2^2  - 1 / 2 = eps
 
 
 def sigmoid_model_gamma(coef1_mean, coef1_sd, coef2_mean, coef2_sd, observation_sd,
