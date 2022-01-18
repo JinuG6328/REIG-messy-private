@@ -188,11 +188,11 @@ def sigmoid_location_model(loc_mean, loc_sd, multiplier, observation_sd, loc_lab
             else:
                 sd = observation_sd
 
+            import pdb
+            pdb.set_trace()
             ## here
             eps = 20
-            # import pdb
-            # pdb.set_trace()
-            mean += math.sqrt(eps*2)*sd
+            mean -= math.sqrt(eps*2)*sd
             
             emission_dist = dist.CensoredSigmoidNormal(mean, sd, 1 - epsilon, epsilon, validate_args=False).to_event(1)
             y = pyro.sample(observation_label, emission_dist)
@@ -202,7 +202,7 @@ def sigmoid_location_model(loc_mean, loc_sd, multiplier, observation_sd, loc_lab
     model.observation_label = observation_label
     return model
 
-# kl(p,q) = log s_2/s_1  + (s_1^2 + (mu1-mu2)^2) / 2 s_2^2  - 1 / 2 = eps
+# kl(p,q) = log s_2/s_1  + (s_1^2 + (mu1-mu2)^2) / (2 s_2^2)  - 1 / 2 = eps
 
 
 def sigmoid_model_gamma(coef1_mean, coef1_sd, coef2_mean, coef2_sd, observation_sd,
@@ -403,6 +403,12 @@ def bayesian_linear_model(design, w_means={}, w_sqrtlambdas={}, re_group_sizes={
         # Regression coefficient `w` is batch x p
 
         w = broadcast_cat(w)
+
+        eps = 5
+        w -= math.sqrt(eps*2)*obs_sd
+        # kl(p,q) = log s_2/s_1  + (s_1^2 + (mu1-mu2)^2) / (2 s_2^2)  - 1 / 2 = eps
+        import pdb
+        pdb.set_trace()
         new_size = torch.ones(len(w.shape))
         new_size[0] = batch_shape[0]
         new_size = tuple(new_size.int().tolist())
