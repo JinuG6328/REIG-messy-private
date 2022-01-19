@@ -1293,6 +1293,11 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
             # pdb.set_trace()
             terms += sum(trace.nodes[l]["log_prob"] for l in observation_labels)
 
+            import pdb
+            pdb.set_trace()
+            terms2 = -marginal_terms_proposal.detach().logsumexp((0,1)) + math.log(M1*M2) 
+            terms2 += sum(trace.nodes[l]["log_prob"] for l in observation_labels)
+
             terms1 = terms.detach()
             nonnan1 = (~torch.isnan(terms1)).sum(0).type_as(terms1)
             mean_y = torch.squeeze(terms1.sum(0)/nonnan1)
@@ -1326,6 +1331,7 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
                 result_00001.append(opt_result.fun)
 
             original_result = _safe_mean_terms_2d(terms)[1].detach()
+            vnmc_result = _safe_mean_terms_2d(terms2)[1].detach()
         #     true_result = torch.tensor([ 9.4683e-02,  2.0685e-01,  3.8601e-01,  6.6473e-01,  7.2691e-01,
         #  3.3955e-01, -2.7518e+00, -1.3657e+01, -5.1344e+01, -2.9789e+02,
         # -5.7348e+02, -3.7537e+02, -3.6712e+02, -3.9280e+02, -4.3614e+02,
@@ -1334,7 +1340,7 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
             # pdb.set_trace()
 
             plt.plot(original_result[0], label = 'ace_eig')
-            # plt.plot(true_result, 'r', label = 'true_result')
+            plt.plot(vnmc_result[0], 'r', label = 'vnmc_eig')
             plt.plot(result_01, 'k', label = 'robust 0.1')
             plt.plot(result_001, 'g', label = 'robust 0.01')
             plt.plot(result_0001, 'b', label = 'robust 0.001')

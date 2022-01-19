@@ -188,8 +188,6 @@ def sigmoid_location_model(loc_mean, loc_sd, multiplier, observation_sd, loc_lab
             else:
                 sd = observation_sd
 
-            import pdb
-            pdb.set_trace()
             ## here
             eps = 20
             mean -= math.sqrt(eps*2)*sd
@@ -360,7 +358,7 @@ def bayesian_linear_model(design, w_means={}, w_sqrtlambdas={}, re_group_sizes={
     # design is size batch x n x p
     # tau is size batch
     batch_shape = design.shape[:-2]
-        
+    obs_sd_org = obs_sd    
     with ExitStack() as stack:
         batch_shape_ = batch_shape[1:]
                 
@@ -405,10 +403,12 @@ def bayesian_linear_model(design, w_means={}, w_sqrtlambdas={}, re_group_sizes={
         w = broadcast_cat(w)
 
         eps = 5
-        w -= math.sqrt(eps*2)*obs_sd
+        # import pdb
+        # pdb.set_trace()
+        w[...,0] += math.sqrt(eps*2)*obs_sd_org
         # kl(p,q) = log s_2/s_1  + (s_1^2 + (mu1-mu2)^2) / (2 s_2^2)  - 1 / 2 = eps
-        import pdb
-        pdb.set_trace()
+        # import pdb
+        # pdb.set_trace()
         new_size = torch.ones(len(w.shape))
         new_size[0] = batch_shape[0]
         new_size = tuple(new_size.int().tolist())
