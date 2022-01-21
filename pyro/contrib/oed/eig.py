@@ -1252,8 +1252,6 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
 
         trace.compute_log_prob()
         # prior + likelihood
-        asd = sum(trace.nodes[l]["log_prob"] for l in observation_labels)
-        sdf = sum(trace.nodes[l]["log_prob"] for l in target_labels)
         marginal_terms_cross = sum(trace.nodes[l]["log_prob"] for l in observation_labels)
         marginal_terms_cross += sum(trace.nodes[l]["log_prob"] for l in target_labels)
         
@@ -1263,7 +1261,6 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
             y_dict_unexp, expanded_design, observation_labels, target_labels
         )
         reguide_trace.compute_log_prob()
-        asdf = sum(reguide_trace.nodes[l]["log_prob"] for l in target_labels)
         marginal_terms_cross -= sum(reguide_trace.nodes[l]["log_prob"] for l in target_labels)
         
         # Sample M times from q(theta | y, d) for each y
@@ -1289,20 +1286,40 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
         marginal_terms = torch.cat([lexpand(marginal_terms_cross, 1, 1), marginal_terms_proposal], dim = 1)
         terms = -marginal_terms.logsumexp((0,1)) + math.log(M1*M2 + 1)
         if evaluation:
-            terms += sum(trace.nodes[l]["log_prob"] for l in observation_labels)
+            likelihood = sum(trace.nodes[l]["log_prob"] for l in observation_labels)
 
-            terms2 = -marginal_terms_proposal.detach().logsumexp((0,1)) + math.log(M1*M2) 
-            terms2 += sum(trace.nodes[l]["log_prob"] for l in observation_labels)
+            ## 10 samples in posterior
+            terms_10_ace = -marginal_terms[0,:11].detach().logsumexp(0) + math.log(11)
+            terms_10_vnmc = -marginal_terms[0,1:11].detach().logsumexp(0) + math.log(10)
+            terms_10_ace += likelihood
+            terms_10_vnmc += likelihood
+            
+            ## 30 samples in posterior
+            terms_30_ace = -marginal_terms[0,:31].detach().logsumexp(0) + math.log(31)
+            terms_30_vnmc = -marginal_terms[0,1:31].detach().logsumexp(0) + math.log(30)
+            terms_30_ace += likelihood
+            terms_30_vnmc += likelihood
 
+            ## Change the optimization from 30 samples
+            nonnan_30 = (~torch.isnan(terms_30_ace)).sum(0).type_as(terms_30_ace)
+            mean_y = torch.squeeze(terms_30_ace.sum(0)/nonnan_30)
+            nonnan_30_ = (~torch.isnan(terms_30_vnmc)).sum(0).type_as(terms_30_vnmc)
+            mean_y_ = torch.squeeze(terms_30_vnmc.sum(0)/nonnan_30_)
+
+            ## ACE calculation
+            terms += likelihood
             terms1 = terms.detach()
-            nonnan1 = (~torch.isnan(terms1)).sum(0).type_as(terms1)
-            mean_y = torch.squeeze(terms1.sum(0)/nonnan1)
-            import pdb
-            pdb.set_trace()
+            # nonnan1 = (~torch.isnan(terms1)).sum(0).type_as(terms1)
+            # mean_y = torch.squeeze(terms1.sum(0)/nonnan1)
+            
+            ## VNMC calculation
+            terms2 = -marginal_terms_proposal.detach().logsumexp((0,1)) + math.log(M1*M2) 
+            terms2 += likelihood
             terms3 = terms2.detach()
-            nonnan2 = (~torch.isnan(terms3)).sum(0).type_as(terms3)
-            mean_y_ = torch.squeeze(terms3.sum(0)/nonnan2)
+            # nonnan2 = (~torch.isnan(terms3)).sum(0).type_as(terms3)
+            # mean_y_ = torch.squeeze(terms3.sum(0)/nonnan2)
 
+            ## ACE-REIG Upper bound
             result_01 =[]
             result_01_whole = []
             for i in range(len(mean_y[0])):
@@ -1331,7 +1348,7 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
                 result_00001_whole.append(opt_result)
                 result_00001.append(opt_result.fun)
 
-
+            ## VNMC-REIG Lower bound
             min_result_01 =[]
             min_result_01_whole = []
             for i in range(len(mean_y[0])):
@@ -1368,17 +1385,24 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
         # -4.9693e+02, -5.5162e+02, -5.9986e+02, -6.4529e+02, -6.8909e+02])
             # import pdb
             # pdb.set_trace()
-
-            plt.plot(original_result[0], markersize=8, label = 'ace_eig', marker = "2")
-            plt.plot(vnmc_result[0], markersize=8, color='r', label = 'vnmc_eig', marker = "1")
-            plt.plot(result_01, 'k', label = 'robust 0.1', markersize=8, marker ="2")
-            plt.plot(result_001, 'g', label = 'robust 0.01', markersize=8, marker ="2")
+            ace_10 = _safe_mean_terms_2d(terms_10_ace)[1].detach()
+            vnmc_10 = _safe_mean_terms_2d(terms_10_vnmc)[1].detach()
+            ace_30 = _safe_mean_terms_2d(terms_30_ace)[1].detach()
+            vnmc_30 = _safe_mean_terms_2d(terms_30_vnmc)[1].detach()
+            plt.plot(ace_30[0], markersize=8, label = 'ace_eig_30', marker = "2")
+            plt.plot(vnmc_30[0], markersize=8, label = 'vnmc_eig_30', marker = "1")
+            plt.plot(ace_10[0], markersize=8, label = 'ace_eig_10', marker = "2")
+            plt.plot(vnmc_10[0], markersize=8, label = 'vnmc_eig_10', marker = "1")
+            plt.plot(original_result[0], markersize=8, label = 'true_eig', marker = "2")
+            # plt.plot(vnmc_result[0], markersize=8, color='r', label = 'vnmc_eig_300', marker = "1")
+            # plt.plot(result_01, 'k', label = 'robust 0.1', markersize=8, marker ="2")
+            # plt.plot(result_001, 'g', label = 'robust 0.01', markersize=8, marker ="2")
             plt.plot(result_0001, 'b', label = 'robust 0.001', markersize=8, marker ="2")
-            plt.plot(result_00001, 'c', label = 'robust 0.0001', markersize=8, marker ="2")
-            plt.plot(min_result_01, 'k', label = 'robust 0.1', markersize=8, marker ="1")
-            plt.plot(min_result_001, 'g', label = 'robust 0.01', markersize=8, marker ="1")
+            # plt.plot(result_00001, 'c', label = 'robust 0.0001', markersize=8, marker ="2")
+            # plt.plot(min_result_01, 'k', label = 'robust 0.1', markersize=8, marker ="1")
+            # plt.plot(min_result_001, 'g', label = 'robust 0.01', markersize=8, marker ="1")
             plt.plot(min_result_0001, 'b', label = 'robust 0.001', markersize=8, marker ="1")
-            plt.plot(min_result_00001, 'c', label = 'robust 0.0001', markersize=8, marker ="1")
+            # plt.plot(min_result_00001, 'c', label = 'robust 0.0001', markersize=8, marker ="1")
 
             plt.legend(loc = 'upper right')
             plt.show()

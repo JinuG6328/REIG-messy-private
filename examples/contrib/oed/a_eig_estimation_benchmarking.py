@@ -223,7 +223,7 @@ CASES = [
         [   
             # (nmc, {"N1": 130, "N2" : 100, "M": 130}),     
             (ace,
-             {"num_samples": [1, 10, 1, 2], "num_steps": 1400, "final_num_samples": [20, 100, 1, 10],
+             {"num_samples": [1, 10, 1, 2], "num_steps": 1400, "final_num_samples": [20, 100, 1, 500],
               "guide": (LinearModelPosteriorGuide, {"regressor_init": -3.,
                                                     "scale_tril_init": torch.tensor([[10., 0.], [0., 1/.55]])}),
               "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),    
@@ -254,32 +254,6 @@ CASES = [
         ],
         ["lm", "ground_truth", "no_re", "ab_test", "small_n", "lmab", "explicit_grid"]
     ),
-    # Case(
-    #     "Linear model with random effects",
-    #     (known_covariance_linear_model, {"coef_means": [torch.tensor(0.), torch.tensor(0.)],
-    #                                      "coef_sds": [torch.tensor([10., 1/.55]), torch.ones(10)],
-    #                                      "observation_sd": torch.tensor(1.),
-    #                                      "coef_labels": ["ab", "re"]}),
-    #     AB_test_11d_10n_12p,
-    #     "y",
-    #     "ab",
-    #     [
-    #         # xfail: independent_priors not working correctly
-    #         (nmc, {"N": 50, "M": 50, "M_prime": 50, "independent_priors": True}),
-    #         (posterior_lm,
-    #          {"num_samples": 10, "num_steps": 1000, "final_num_samples": 500,
-    #           "guide": (LinearModelPosteriorGuide, {"regressor_init": -3.,
-    #                                                 "scale_tril_init": 3.}),
-    #           "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),
-    #         (marginal_re,
-    #          {"num_samples": 10, "num_steps": 1000, "final_num_samples": 500,
-    #           "marginal_guide": (NormalMarginalGuide, {"mu_init": 0., "sigma_init": 3.}),
-    #           "cond_guide": (NormalLikelihoodGuide, {"mu_init": 0., "sigma_init": 3.}),
-    #           "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),
-    #         (truth_lm, {})
-    #     ],
-    #     ["lm", "re", "small_n"]
-    # ),
 
     # Case(
     #     "Linear regression model (large dim(y))",
@@ -400,31 +374,7 @@ CASES = [
     #     ],
     #     ["logistic", "no_re", "location"]
     # ),
-    # Case(
-    #     "Logistic with random effects",
-    #     (logistic_regression_model, {"coef_means": [torch.tensor([1.]), torch.tensor([10.])],
-    #                                  "coef_sds": [torch.tensor([.25]), torch.tensor([8.])],
-    #                                  "coef_labels": ["coef", "loc"]}),
-    #     loc_15d_1n_2p,
-    #     "y",
-    #     "loc",
-    #     [
-    #         #(nnmc, {"N": 200, "M_prime": 200, "yspace": {"y": torch.tensor([0., 1.])}}),
-    #         (posterior_mc,
-    #          {"num_samples": 10, "num_steps": 800, "final_num_samples": 500,
-    #           "guide": (LogisticPosteriorGuide, {"mu_init": 10.,
-    #                                              "scale_tril_init": 8.}),
-    #           "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}
-    #          ),
-    #         (marginal_re,
-    #          {"num_samples": 10, "num_steps": 1000, "final_num_samples": 500,
-    #           "marginal_guide": (LogisticMarginalGuide, {"p_logit_init": 0.}),
-    #           "cond_guide": (LogisticLikelihoodGuide, {"p_logit_init": 0.}),
-    #           "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}
-    #          )
-    #     ],
-    #     ["logistic", "re", "location"]
-    # ),
+    
     #############################################################################################################
     # Linear models with circular designs
     #############################################################################################################
@@ -462,31 +412,6 @@ CASES = [
         ],
         ["lm", "ground_truth", "no_re", "circle", "small_n"]
     ),
-    # Case(
-    #     "Linear model with designs on S^1, targetting one parameter only",
-    #     (known_covariance_linear_model, {"coef_means": [torch.tensor(0.), torch.tensor(0.)],
-    #                                      "coef_sds": [torch.tensor([10.]), torch.tensor([2.])],
-    #                                      "observation_sd": torch.tensor(1.),
-    #                                      "coef_labels": ["w1", "w2"]}),
-    #     X_circle_10d_1n_2p,
-    #     "y",
-    #     "w1",
-    #     [
-    #         # xfail: independent_priors is broken
-    #         (nmc, {"N": 60*60, "M": 60, "M_prime": 60, "independent_priors": True}),
-    #         (posterior_lm,
-    #          {"num_samples": 10, "num_steps": 1200, "final_num_samples": 500,
-    #           "guide": (LinearModelPosteriorGuide, {"regressor_init": -3., "scale_tril_init": 10.}),
-    #           "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),
-    #         (marginal_re,
-    #          {"num_samples": 10, "num_steps": 1200, "final_num_samples": 500,
-    #           "marginal_guide": (NormalMarginalGuide, {"mu_init": 0., "sigma_init": 3.}),
-    #           "cond_guide": (NormalLikelihoodGuide, {"mu_init": 0., "sigma_init": 3.}),
-    #           "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),
-    #         (truth_lm, {})
-    #     ],
-    #     ["lm", "ground_truth", "re", "circle", "small_n"]
-    # ),
     # #############################################################################################################
     # # Nonlinear regression
     # #############################################################################################################
@@ -544,71 +469,6 @@ CASES = [
     #     ],
     #     ["no_re", "nonlinear", "gk"]
     # ),
-    # ####################################################################################################
-    # # Extrapolation
-    # ####################################################################################################
-    # Case(
-    #     "Logistic extrapolation",
-    #     (logistic_extrapolation, {"coef_means": torch.tensor([1., 1.]),
-    #                               "coef_sds": torch.tensor([1., 1.]),
-    #                               "target_design": torch.tensor([1., -1/2.]).unsqueeze(0)}),
-    #     extrap_design,
-    #     "y",
-    #     ["target"],
-    #     [
-    #         (posterior_extrap,
-    #          {"num_samples": 10, "num_steps": 5000, "final_num_samples": 1000,
-    #           "guide": (LogisticExtrapolationPosteriorGuide, {"target_sizes": {"target": 1}}),
-    #           "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),
-    #         (marginal_re,
-    #          {"num_samples": 10, "num_steps": 4500, "final_num_samples": 1000,
-    #           "marginal_guide": (LogisticMarginalGuide, {"p_logit_init": 0.}),
-    #           "cond_guide": (LogisticExtrapolationLikelihoodGuide, {}),
-    #           "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),
-    #         # LFIRE  Does not apply: cannot sample y|theta
-    #         (dv,
-    #          {"num_samples": 40, "num_steps": 1100, "final_num_samples": 1000,
-    #           "T": (LogisticExtrapolationClassifier, {}),
-    #           "optim": (optim.Adam, {"optim_args": {"lr": 0.01}})}),
-    #         (Estimator("Ground truth", ["truth"], logistic_extrapolation_ground_truth),
-    #          {"num_samples": 100000, "ythetaspace": {"y": torch.tensor([0., 0., 1., 1.]),
-    #                                                  "target": torch.tensor([0., 1., 0., 1.])}}),
-    #     ],
-    #     ["extrap", "extrapolation"]
-    # ),
-    # ####################################################################################################
-    # # Turk benchmarking
-    # ####################################################################################################
-    # Case(
-    #     "Turk benchmarking",
-    #     (turk_model, {}),
-    #     turk_designs,
-    #     "y",
-    #     ["fixed_effects"],
-    #     [
-    #         (posterior_mc,
-    #          {"num_samples": 10, "num_steps": 3000, "final_num_samples": 10000,
-    #           "guide": (SigmoidPosteriorGuide, {"regressor_init": 0., "scale_tril_init": 10., "use_softplus": False}),
-    #           "optim": (optim.Adam, {"optim_args": {"lr": 0.005}})}),
-    #         (marginal_re,
-    #          {"num_samples": 10, "num_steps": 5000, "final_num_samples": 5000,
-    #           "marginal_guide": (SigmoidMarginalGuide, {"mu_init": 0., "sigma_init": 30.}),
-    #           "cond_guide": (SigmoidLikelihoodGuide, {"mu_init": 0., "sigma_init": 15.}),
-    #           "optim": (optim.Adam, {"optim_args": {"lr": 0.025}})}),
-    #         (dv,
-    #          {"num_samples": 40, "num_steps": 750, "final_num_samples": 1000,
-    #           "T": (TurkAmortizedClassifier, {"bilinear_init": .1}),
-    #           "optim": (optim.Adam, {"optim_args": {"lr": 0.01}})}),
-    #         (lfire,
-    #          {"num_theta_samples": 30, "num_y_samples": 1, "num_steps": 1500, "final_num_samples": 1000,
-    #           "classifier": (TurkClassifier, {"bilinear_init": 0., "ntheta": 30}),
-    #           "optim": (optim.Adam, {"optim_args": {"lr": 0.025}})}),
-    #         # Problem with independent_priors
-    #         (Estimator("Ground truth", ["truth"], nmc_eig),
-    #          {"N": 1000, "M": 316, "M_prime": 316, "independent_priors": True, "N_seq": 100}),
-    #     ],
-    #     ["turk", "mixed_effects_regression"]
-    # )
 ]
 
 def main(case_tags, estimator_tags, num_runs, num_parallel, experiment_name, seed):
