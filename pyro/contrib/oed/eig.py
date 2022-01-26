@@ -1288,129 +1288,132 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
         if evaluation:
             likelihood = sum(trace.nodes[l]["log_prob"] for l in observation_labels)
 
-            ## 10 samples in posterior
-            terms_10_ace = -marginal_terms[0,:11].detach().logsumexp(0) + math.log(11)
-            terms_10_vnmc = -marginal_terms[0,1:11].detach().logsumexp(0) + math.log(10)
-            terms_10_ace += likelihood
-            terms_10_vnmc += likelihood
+            # ## 10 samples in posterior
+            # terms_10_ace = -marginal_terms[0,:11].detach().logsumexp(0) + math.log(11)
+            # terms_10_vnmc = -marginal_terms[0,1:11].detach().logsumexp(0) + math.log(10)
+            # terms_10_ace += likelihood
+            # terms_10_vnmc += likelihood
             
-            ## 30 samples in posterior
-            terms_30_ace = -marginal_terms[0,:31].detach().logsumexp(0) + math.log(31)
-            terms_30_vnmc = -marginal_terms[0,1:31].detach().logsumexp(0) + math.log(30)
-            terms_30_ace += likelihood
-            terms_30_vnmc += likelihood
+            # ## 30 samples in posterior
+            # terms_30_ace = -marginal_terms[0,:31].detach().logsumexp(0) + math.log(31)
+            # terms_30_vnmc = -marginal_terms[0,1:31].detach().logsumexp(0) + math.log(30)
+            # terms_30_ace += likelihood
+            # terms_30_vnmc += likelihood
 
-            ## Change the optimization from 30 samples
-            nonnan_30 = (~torch.isnan(terms_30_ace)).sum(0).type_as(terms_30_ace)
-            mean_y = torch.squeeze(terms_30_ace.sum(0)/nonnan_30)
-            nonnan_30_ = (~torch.isnan(terms_30_vnmc)).sum(0).type_as(terms_30_vnmc)
-            mean_y_ = torch.squeeze(terms_30_vnmc.sum(0)/nonnan_30_)
+            # ## Change the optimization from 30 samples
+            # nonnan_30 = (~torch.isnan(terms_30_ace)).sum(0).type_as(terms_30_ace)
+            # mean_y = torch.squeeze(terms_30_ace.sum(0)/nonnan_30)
+            # nonnan_30_ = (~torch.isnan(terms_30_vnmc)).sum(0).type_as(terms_30_vnmc)
+            # mean_y_ = torch.squeeze(terms_30_vnmc.sum(0)/nonnan_30_)
 
             ## ACE calculation
             terms += likelihood
             terms1 = terms.detach()
-            # nonnan1 = (~torch.isnan(terms1)).sum(0).type_as(terms1)
-            # mean_y = torch.squeeze(terms1.sum(0)/nonnan1)
-            
-            ## VNMC calculation
-            terms2 = -marginal_terms_proposal.detach().logsumexp((0,1)) + math.log(M1*M2) 
-            terms2 += likelihood
-            terms3 = terms2.detach()
-            # nonnan2 = (~torch.isnan(terms3)).sum(0).type_as(terms3)
-            # mean_y_ = torch.squeeze(terms3.sum(0)/nonnan2)
+            nonnan1 = (~torch.isnan(terms1)).sum(0).type_as(terms1)
+            mean_y = torch.squeeze(terms1.sum(0)/nonnan1)
+            true_eig = torch.mean(mean_y,0)
 
-            ## ACE-REIG Upper bound
-            result_01 =[]
-            result_01_whole = []
-            for i in range(len(mean_y[0])):
-                opt_result = lambda_cal_max_scipy(mean_y[:,i], 0.1)
-                result_01_whole.append(opt_result)
-                result_01.append(opt_result.fun)
-
-            result_001 = []
-            result_001_whole = []
-            for i in range(len(mean_y[0])):
-                opt_result = lambda_cal_max_scipy(mean_y[:,i], 0.01)
-                result_001_whole.append(opt_result)
-                result_001.append(opt_result.fun)
-
-            result_0001 =[]
-            result_0001_whole = []
-            for i in range(len(mean_y[0])):
-                opt_result = lambda_cal_max_scipy(mean_y[:,i], 0.001)
-                result_0001_whole.append(opt_result)
-                result_0001.append(opt_result.fun)
-
-            result_00001 =[]
-            result_00001_whole = []
-            for i in range(len(mean_y[0])):
-                opt_result = lambda_cal_max_scipy(mean_y[:,i], 0.0001)
-                result_00001_whole.append(opt_result)
-                result_00001.append(opt_result.fun)
-
-            ## VNMC-REIG Lower bound
-            min_result_01 =[]
-            min_result_01_whole = []
-            for i in range(len(mean_y[0])):
-                opt_result = lambda_cal_scipy(mean_y_[:,i], 0.1)
-                min_result_01_whole.append(opt_result)
-                min_result_01.append(-opt_result.fun)
-
-            min_result_001 = []
-            min_result_001_whole = []
-            for i in range(len(mean_y[0])):
-                opt_result = lambda_cal_scipy(mean_y_[:,i], 0.01)
-                min_result_001_whole.append(opt_result)
-                min_result_001.append(-opt_result.fun)
-
-            min_result_0001 =[]
-            min_result_0001_whole = []
-            for i in range(len(mean_y[0])):
-                opt_result = lambda_cal_scipy(mean_y_[:,i], 0.001)
-                min_result_0001_whole.append(opt_result)
-                min_result_0001.append(-opt_result.fun)
-
-            min_result_00001 =[]
-            min_result_00001_whole = []
-            for i in range(len(mean_y[0])):
-                opt_result = lambda_cal_scipy(mean_y_[:,i], 0.0001)
-                min_result_00001_whole.append(opt_result)
-                min_result_00001.append(-opt_result.fun)
-
-            original_result = _safe_mean_terms_2d(terms)[1].detach()
-            vnmc_result = _safe_mean_terms_2d(terms2)[1].detach()
-        #     true_result = torch.tensor([ 9.4683e-02,  2.0685e-01,  3.8601e-01,  6.6473e-01,  7.2691e-01,
-        #  3.3955e-01, -2.7518e+00, -1.3657e+01, -5.1344e+01, -2.9789e+02,
-        # -5.7348e+02, -3.7537e+02, -3.6712e+02, -3.9280e+02, -4.3614e+02,
-        # -4.9693e+02, -5.5162e+02, -5.9986e+02, -6.4529e+02, -6.8909e+02])
-            # import pdb
-            # pdb.set_trace()
-            ace_10 = _safe_mean_terms_2d(terms_10_ace)[1].detach()
-            vnmc_10 = _safe_mean_terms_2d(terms_10_vnmc)[1].detach()
-            ace_30 = _safe_mean_terms_2d(terms_30_ace)[1].detach()
-            vnmc_30 = _safe_mean_terms_2d(terms_30_vnmc)[1].detach()
-            plt.plot(ace_30[0], markersize=8, label = 'ace_eig_30', marker = "2")
-            plt.plot(vnmc_30[0], markersize=8, label = 'vnmc_eig_30', marker = "1")
-            plt.plot(ace_10[0], markersize=8, label = 'ace_eig_10', marker = "2")
-            plt.plot(vnmc_10[0], markersize=8, label = 'vnmc_eig_10', marker = "1")
-            plt.plot(original_result[0], markersize=8, label = 'true_eig', marker = "2")
-            # plt.plot(vnmc_result[0], markersize=8, color='r', label = 'vnmc_eig_300', marker = "1")
-            # plt.plot(result_01, 'k', label = 'robust 0.1', markersize=8, marker ="2")
-            # plt.plot(result_001, 'g', label = 'robust 0.01', markersize=8, marker ="2")
-            plt.plot(result_0001, 'b', label = 'robust 0.001', markersize=8, marker ="2")
-            # plt.plot(result_00001, 'c', label = 'robust 0.0001', markersize=8, marker ="2")
-            # plt.plot(min_result_01, 'k', label = 'robust 0.1', markersize=8, marker ="1")
-            # plt.plot(min_result_001, 'g', label = 'robust 0.01', markersize=8, marker ="1")
-            plt.plot(min_result_0001, 'b', label = 'robust 0.001', markersize=8, marker ="1")
-            # plt.plot(min_result_00001, 'c', label = 'robust 0.0001', markersize=8, marker ="1")
-
-            plt.legend(loc = 'upper right')
-            plt.show()
-
-            # return result_0001
             import pdb
             pdb.set_trace()
-            return _safe_mean_terms_2d(-terms)
+        #     ## VNMC calculation
+        #     terms2 = -marginal_terms_proposal.detach().logsumexp((0,1)) + math.log(M1*M2) 
+        #     terms2 += likelihood
+        #     terms3 = terms2.detach()
+        #     # nonnan2 = (~torch.isnan(terms3)).sum(0).type_as(terms3)
+        #     # mean_y_ = torch.squeeze(terms3.sum(0)/nonnan2)
+
+        #     ## ACE-REIG Upper bound
+        #     result_01 =[]
+        #     result_01_whole = []
+        #     for i in range(len(mean_y[0])):
+        #         opt_result = lambda_cal_max_scipy(mean_y[:,i], 0.1)
+        #         result_01_whole.append(opt_result)
+        #         result_01.append(opt_result.fun)
+
+        #     result_001 = []
+        #     result_001_whole = []
+        #     for i in range(len(mean_y[0])):
+        #         opt_result = lambda_cal_max_scipy(mean_y[:,i], 0.01)
+        #         result_001_whole.append(opt_result)
+        #         result_001.append(opt_result.fun)
+
+        #     result_0001 =[]
+        #     result_0001_whole = []
+        #     for i in range(len(mean_y[0])):
+        #         opt_result = lambda_cal_max_scipy(mean_y[:,i], 0.001)
+        #         result_0001_whole.append(opt_result)
+        #         result_0001.append(opt_result.fun)
+
+        #     result_00001 =[]
+        #     result_00001_whole = []
+        #     for i in range(len(mean_y[0])):
+        #         opt_result = lambda_cal_max_scipy(mean_y[:,i], 0.0001)
+        #         result_00001_whole.append(opt_result)
+        #         result_00001.append(opt_result.fun)
+
+        #     ## VNMC-REIG Lower bound
+        #     min_result_01 =[]
+        #     min_result_01_whole = []
+        #     for i in range(len(mean_y[0])):
+        #         opt_result = lambda_cal_scipy(mean_y_[:,i], 0.1)
+        #         min_result_01_whole.append(opt_result)
+        #         min_result_01.append(-opt_result.fun)
+
+        #     min_result_001 = []
+        #     min_result_001_whole = []
+        #     for i in range(len(mean_y[0])):
+        #         opt_result = lambda_cal_scipy(mean_y_[:,i], 0.01)
+        #         min_result_001_whole.append(opt_result)
+        #         min_result_001.append(-opt_result.fun)
+
+        #     min_result_0001 =[]
+        #     min_result_0001_whole = []
+        #     for i in range(len(mean_y[0])):
+        #         opt_result = lambda_cal_scipy(mean_y_[:,i], 0.001)
+        #         min_result_0001_whole.append(opt_result)
+        #         min_result_0001.append(-opt_result.fun)
+
+        #     min_result_00001 =[]
+        #     min_result_00001_whole = []
+        #     for i in range(len(mean_y[0])):
+        #         opt_result = lambda_cal_scipy(mean_y_[:,i], 0.0001)
+        #         min_result_00001_whole.append(opt_result)
+        #         min_result_00001.append(-opt_result.fun)
+
+        #     original_result = _safe_mean_terms_2d(terms)[1].detach()
+        #     vnmc_result = _safe_mean_terms_2d(terms2)[1].detach()
+        # #     true_result = torch.tensor([ 9.4683e-02,  2.0685e-01,  3.8601e-01,  6.6473e-01,  7.2691e-01,
+        # #  3.3955e-01, -2.7518e+00, -1.3657e+01, -5.1344e+01, -2.9789e+02,
+        # # -5.7348e+02, -3.7537e+02, -3.6712e+02, -3.9280e+02, -4.3614e+02,
+        # # -4.9693e+02, -5.5162e+02, -5.9986e+02, -6.4529e+02, -6.8909e+02])
+        #     # import pdb
+        #     # pdb.set_trace()
+        #     ace_10 = _safe_mean_terms_2d(terms_10_ace)[1].detach()
+        #     vnmc_10 = _safe_mean_terms_2d(terms_10_vnmc)[1].detach()
+        #     ace_30 = _safe_mean_terms_2d(terms_30_ace)[1].detach()
+        #     vnmc_30 = _safe_mean_terms_2d(terms_30_vnmc)[1].detach()
+        #     plt.plot(ace_30[0], markersize=8, label = 'ace_eig_30', marker = "2")
+        #     plt.plot(vnmc_30[0], markersize=8, label = 'vnmc_eig_30', marker = "1")
+        #     plt.plot(ace_10[0], markersize=8, label = 'ace_eig_10', marker = "2")
+        #     plt.plot(vnmc_10[0], markersize=8, label = 'vnmc_eig_10', marker = "1")
+        #     plt.plot(original_result[0], markersize=8, label = 'ace_eig_500', marker = "2")
+        #     plt.plot(vnmc_result[0], markersize=8, color='r', label = 'vnmc_eig_500', marker = "1")
+        #     # plt.plot(result_01, 'k', label = 'robust 0.1', markersize=8, marker ="2")
+        #     # plt.plot(result_001, 'g', label = 'robust 0.01', markersize=8, marker ="2")
+        #     # plt.plot(result_0001, 'b', label = 'robust 0.001', markersize=8, marker ="2")
+        #     # plt.plot(result_00001, 'c', label = 'robust 0.0001', markersize=8, marker ="2")
+        #     # plt.plot(min_result_01, 'k', label = 'robust 0.1', markersize=8, marker ="1")
+        #     # plt.plot(min_result_001, 'g', label = 'robust 0.01', markersize=8, marker ="1")
+        #     # plt.plot(min_result_0001, 'b', label = 'robust 0.001', markersize=8, marker ="1")
+        #     # plt.plot(min_result_00001, 'c', label = 'robust 0.0001', markersize=8, marker ="1")
+
+        #     plt.legend(loc = 'upper right')
+        #     plt.show()
+
+        #     # return result_0001
+        #     import pdb
+        #     pdb.set_trace()
+        #     return _safe_mean_terms_2d(-terms)
         return _safe_mean_terms_2d(terms)
 
 

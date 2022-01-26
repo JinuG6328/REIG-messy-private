@@ -189,8 +189,8 @@ def sigmoid_location_model(loc_mean, loc_sd, multiplier, observation_sd, loc_lab
                 sd = observation_sd
 
             ## here
-            eps = 20
-            mean -= math.sqrt(eps*2)*sd
+            eps = 10*math.log(10)
+            mean += math.sqrt(eps*2)*sd
             
             emission_dist = dist.CensoredSigmoidNormal(mean, sd, 1 - epsilon, epsilon, validate_args=False).to_event(1)
             y = pyro.sample(observation_label, emission_dist)
@@ -401,11 +401,14 @@ def bayesian_linear_model(design, w_means={}, w_sqrtlambdas={}, re_group_sizes={
         # Regression coefficient `w` is batch x p
 
         w = broadcast_cat(w)
-
-        eps = 5
         # import pdb
         # pdb.set_trace()
-        w[...,0] += math.sqrt(eps*2)*obs_sd_org
+        eps = 10*math.log(10)*math.log(10)
+        # import pdb
+        # pdb.set_trace()
+        w[...,1] -= math.sqrt(eps*2)*1.82
+        # w[...,0] += math.sqrt(eps*2)*10
+
         # kl(p,q) = log s_2/s_1  + (s_1^2 + (mu1-mu2)^2) / (2 s_2^2)  - 1 / 2 = eps
         # import pdb
         # pdb.set_trace()
@@ -416,7 +419,8 @@ def bayesian_linear_model(design, w_means={}, w_sqrtlambdas={}, re_group_sizes={
         w = w.reshape(batch_shape + w.shape[-1:])
         obs_sd = obs_sd.repeat(new_size)
         obs_sd = obs_sd.reshape(batch_shape + obs_sd.shape[-1:])
-
+        # import pdb
+        # pdb.set_trace()
         # Run the regressor forward conditioned on inputs
         prediction_mean = rmv(design, w)
         if response == "normal":
