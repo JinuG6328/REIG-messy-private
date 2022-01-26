@@ -382,6 +382,9 @@ def bayesian_linear_model(design, w_means={}, w_sqrtlambdas={}, re_group_sizes={
         w = []
         # Allow different names for different coefficient groups
         # Process fixed effects
+        # import pdb
+        # pdb.set_trace()
+        # w_sqrtlambdas['w'][1] = 100
         for name, w_sqrtlambda in w_sqrtlambdas.items():
             w_mean = w_means[name]
             # Place a normal prior on the regression coefficient
@@ -403,11 +406,16 @@ def bayesian_linear_model(design, w_means={}, w_sqrtlambdas={}, re_group_sizes={
         w = broadcast_cat(w)
         # import pdb
         # pdb.set_trace()
-        eps = 10*math.log(10)*math.log(10)
+        eps = 10
         # import pdb
         # pdb.set_trace()
-        w[...,1] -= math.sqrt(eps*2)*1.82
-        # w[...,0] += math.sqrt(eps*2)*10
+        w[...,1] += math.sqrt(eps*2)/1.82#math.sqrt(10*10 + 1.82*1.82)
+        # w[...,0] -= math.sqrt(eps*2)/1.82#math.sqrt(10*10 + 1.82*1.82)
+# tensor([1.7610, 4.0194, 4.2750, 4.4413, 4.5179, 4.5834, 4.5029, 4.4614, 4.3539,
+#         4.1101, 3.4440])
+# tensor([1.7611, 4.0207, 4.2726, 4.4328, 4.5175, 4.5863, 4.4852, 4.4607, 4.3561,
+#         4.1133, 3.4396])
+
 
         # kl(p,q) = log s_2/s_1  + (s_1^2 + (mu1-mu2)^2) / (2 s_2^2)  - 1 / 2 = eps
         # import pdb
