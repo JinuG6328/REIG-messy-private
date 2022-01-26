@@ -189,8 +189,8 @@ def sigmoid_location_model(loc_mean, loc_sd, multiplier, observation_sd, loc_lab
                 sd = observation_sd
 
             ## here
-            eps = 10*math.log(10)
-            mean += math.sqrt(eps*2)*sd
+            # eps = 10*math.log(10)
+            # mean += math.sqrt(eps*2)*sd
             
             emission_dist = dist.CensoredSigmoidNormal(mean, sd, 1 - epsilon, epsilon, validate_args=False).to_event(1)
             y = pyro.sample(observation_label, emission_dist)
