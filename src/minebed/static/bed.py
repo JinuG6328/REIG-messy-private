@@ -8,6 +8,7 @@ from GPyOpt.methods import BayesianOptimization
 import minebed.mine as mm
 import minebed.methods as methods
 import minebed.lower_bounds as lower_bounds
+# import minebed.lower_bounds as lower_bounds
 
 
 class BED:
@@ -495,6 +496,14 @@ class GradientBasedBED(BED):
 
         return x[idx], y[idx], ygrads[idx]
 
+    def evaluate(self,d, y_size, eps):
+        d.to(self.device)
+
+        # simulate data in full
+        y_full, ygrads_full = self.simulator(d, self.prior, self.device)
+        reig =  lower_bounds.rminef_loss(self.prior, y_full, self.model, self.device, y_size, eps)
+        return reig
+
     def train(self, d):
         """
         Uses SGD to train a neural network to find the optimal design. The loss
@@ -615,7 +624,7 @@ class GradientBasedBED(BED):
             self.n_epoch,
             dtype=torch.float, device=self.device)
         entry = 0
-
+        loss_history = []
         for epoch in tqdm(range(self.n_epoch), leave=True, disable=False):
 
             # simulate data in full
@@ -632,7 +641,7 @@ class GradientBasedBED(BED):
 
                 # Zero grad the NN optimizer
                 self.optimizer.zero_grad()
-                self.optimizer_design.zero_grad()
+                # self.optimizer_design.zero_grad()
 
                 # Back-Propagation
                 loss.backward()
@@ -643,7 +652,8 @@ class GradientBasedBED(BED):
                 # save a few things to lists
                 self.mutual[entry] = -loss.clone().detach()
                 entry += 1
-
+            if epoch%100 == 0:
+                loss_history.append(-loss.cpu().detach().numpy())
             # # Perform opt steps for Design
             # self.optimizer_design.zero_grad()
             # d.grad = self.grad_function(
@@ -666,6 +676,9 @@ class GradientBasedBED(BED):
         self.mutual = self.mutual.cpu().data.numpy()
         self.designs = self.designs.cpu().data.numpy()
         self.grads = self.grads.cpu().data.numpy()
+
+        # return loss_history   
+        return -loss.cpu().detach().numpy()
 
     def save(self, filename, extra_data={}):
         """

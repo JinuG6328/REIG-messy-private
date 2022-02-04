@@ -2,6 +2,7 @@ import numpy as np
 
 # PyTorch stuff
 import torch
+from scipy.optimize import minimize
 
 # ------ MINE-F LOSS FUNCTION ------ #
 
@@ -26,6 +27,56 @@ def minef_loss(x_sample, y_sample, model, device):
     loss = - mi_ma
 
     return loss
+
+def rminef_loss(x_sample, y_sample, model, device, y_size, eps=0.1):
+
+    # Shuffle y-data for the second expectation
+    idxs = np.random.choice(
+        range(len(y_sample)), size=len(y_sample), replace=False)
+    # We need y_shuffle attached to the design d
+    y_shuffle = y_sample[idxs]
+
+    # Get predictions from network
+    pred_joint = model(x_sample, y_sample)
+    pred_marg = model(x_sample, y_shuffle)
+
+    pred_marg_ = pred_marg.reshape(int(y_size),int(len(x_sample)/y_size),1).detach()
+    pred_marg_ey = torch.mean(pred_marg_,0)
+    pred_joint_ = pred_joint.reshape(int(y_size),int(len(x_sample)/y_size),1).detach()
+    pred_joint_ey = torch.mean(pred_joint_,0)
+
+    # Compute the MINE-f (or NWJ) lower bound
+    # Z = torch.tensor(np.exp(1), device=device, dtype=torch.float)
+
+    terms = pred_joint_ey - torch.exp(pred_marg_ey-1) 
+    import pdb
+    pdb.set_trace()
+    opt_result = lambda_cal_scipy(terms.detach(), eps)
+    mi_ma = torch.mean(pred_joint) - torch.mean(
+        torch.exp(pred_marg) / Z + torch.log(Z) - 1)
+    # import pdb
+    # pdb.set_trace()
+    return -opt_result.fun
+
+    # # mi_ma = 
+    # mi_ma = torch.mean(pred_joint) - torch.mean(
+    #     torch.exp(pred_marg) / Z + torch.log(Z) - 1)
+
+    # # we want to maximize the lower bound; PyTorch minimizes
+    # loss = - mi_ma
+
+    # return loss
+
+def lambda_cal_scipy(intmed, epsilon, max_bounds = 1e10):
+    intmed = -intmed.numpy()
+    max_intmed = max(intmed)
+    intmed= intmed - max_intmed
+    def lambda_scipy_curry(lam):
+        return lam* epsilon + lam*np.log(np.sum(np.exp(intmed/lam))/len(intmed)) + max_intmed
+    lam = np.array(1.4)
+    bnds = ((1e-32,max_bounds),)
+    result = minimize(lambda_scipy_curry, lam, method='Nelder-Mead', bounds=bnds)
+    return result 
 
 def minef_gradients(x_sample, y_sample, ygrads, model, device):
 

@@ -9,39 +9,28 @@ from torch.distributions import gamma
 import minebed.networks as mn
 import minebed.static.bed as bed
 
+import matplotlib.pyplot as plt
 # --- DEFINE SIMULATOR ---- #
 
 def sim_linear_torch(d, prior, device):
-    
-    # constants
-    D = 400.
-    sig_prop = np.sqrt(0.01)
-    sig_add = np.sqrt(0.1)
-    
-    # reshape priors
-    ka, ke, V = prior[:,0].reshape(-1, 1), prior[:,1].reshape(-1, 1), prior[:,2].reshape(-1, 1)
-    
-    # sample data
-    ys = list()
-    ys_grad = list()
-    for di in d:
-        
-        # sample noise data
-        eps_1 = np.random.normal(0, sig_prop, prior.shape[0]).reshape(-1, 1)
-        eps_2 = np.random.normal(0, sig_add, prior.shape[0]).reshape(-1, 1)
-    
-        # sample data
-        ysi = (D / V) * (ka / (ka - ke)) * (np.exp(-ke*di) - np.exp(-ka*di)) * (1 + eps_1) + eps_2
-        ys.append(ysi)
-    
-        # sample gradients
-        ysi_grad = (D / V) * (ka / (ka - ke)) * (ka*np.exp(-ka*di) - ke*np.exp(-ke*di)) * (1 + eps_1)
-        ys_grad.append(ysi_grad)
-        
-    ys = np.array(ys).T[0]
-    ys_grad = np.array(ys_grad).T[0]
-    
-    return ys, ys_grad
+
+    # sample random normal noise
+    n_n = torch.empty(
+        (len(d), len(prior)),
+        device=device,
+        dtype=torch.float).normal_(mean=0, std=1)
+
+    # sample random gamma noise
+    n_g = gamma.Gamma(
+        torch.tensor([2.0], device=device),
+        torch.tensor([1 / 2.0], device=device)).sample(
+            sample_shape=(len(d), len(prior))).reshape(len(d), len(prior))
+
+    # perform forward pass
+    y = (prior[:, 0] + torch.mul(prior[:, 1], d) + n_n + n_g).T
+    ygrads = prior[:, 1].reshape(-1, 1)
+
+    return y, ygrads
 
 
 # ---- DEFINE SEED FUNCTION ---- #
@@ -59,8 +48,8 @@ def seed_torch(seed=2019):
 
 # ----- SPECIFY CUDA DEVICE ---- #
 
-device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-
+# device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+device = torch.device('cpu')
 # ----- HYPER-PARAMS ---- #
 
 # seed
@@ -76,7 +65,7 @@ H = 10
 
 # Sizes
 DATASIZE = 10000
-N_EPOCHS = 20000
+N_EPOCHS = 2000
 BATCHSIZE = DATASIZE  # no batches works well
 
 # Optimisation Params: Psi
@@ -94,12 +83,15 @@ GAMMA_D = 1.0  # this would require fine-tuning
 
 # Get regular prior samples
 m, s = 0, 3
-param_0 = np.random.normal(m, s, DATASIZE).reshape(-1, 1)
-param_1 = np.random.normal(m, s, DATASIZE).reshape(-1, 1)
+y_size = 10
+param_0 = np.random.normal(m, s, int(DATASIZE/y_size)).reshape(-1, 1)
+param_1 = np.random.normal(m, s, int(DATASIZE/y_size)).reshape(-1, 1)
+param_0 = np.repeat(param_0, y_size).reshape(-1,1)
+param_1 = np.repeat(param_1, y_size).reshape(-1,1)
 prior = np.hstack((param_0, param_1))
 
-import pdb
-pdb.set_trace()
+# import pdb
+# pdb.set_trace()
 
 # Define bounds
 bounds = [-10, 10]
@@ -147,9 +139,44 @@ bed_sgd = bed.GradientBasedBED(
     scheduler=scheduler_psi, scheduler_design=scheduler_design,
     simulator=sim_linear_torch, prior=X, n_epoch=N_EPOCHS,
     batch_size=BATCHSIZE, design_bounds=bounds, device=device, LB_type='NWJ')
+# bed_sgd.train(d)
 
+d_list = np.arange(-10,11,1,dtype=int)
+    
 print('Start Training:')
-bed_sgd.train(d)
+import pdb
+# pdb.set_trace()
+eig_list = []
+reig_list_01 = []
+reig_list_001 = []
+reig_list_0001 = []
+for i in d_list:
+    d = torch.tensor(i.reshape(-1,1), dtype=torch.float, device=device, requires_grad=False)
+    d.to(device)
+    bed_sgd.train_psi(d)
+    eig_list.append(bed_sgd.mutual[-1])
+    # pdb.set_trace()
+    reig_list_01.append(bed_sgd.evaluate(d, y_size,eps=0.1))
+    reig_list_001.append(bed_sgd.evaluate(d, y_size,eps=0.01))
+    reig_list_0001.append(bed_sgd.evaluate(d, y_size,eps=0.001))
+
+import pdb
+pdb.set_trace()
+
+plt.plot(d_list, eig_list, label = 'EIG')
+plt.plot(d_list, reig_list_01, label = 'REIG_0.1')
+plt.plot(d_list, reig_list_001, label = 'REIG_0.01')
+plt.plot(d_list, reig_list_0001, label = 'REIG_0.001')
+plt.xlabel('xi -10 to 10')
+plt.ylabel('EIG vs REGI')
+plt.legend(loc='best')
+plt.show()
+
+# plt.plot(check)
+# plt.xlabel('Psi Training Iteration*100')
+# plt.ylabel('Expected Information Gain')
+# plt.show()
+
 print('Optimal Design:', bed_sgd.designs[-1])
 
 # ------ SAVING------- #
