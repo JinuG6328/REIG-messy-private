@@ -41,19 +41,21 @@ def rminef_loss(x_sample, y_sample, model, device, y_size, eps=0.1):
     pred_marg = model(x_sample, y_shuffle)
 
     pred_marg_ = pred_marg.reshape(int(y_size),int(len(x_sample)/y_size),1).detach()
-    pred_marg_ey = torch.mean(pred_marg_,0)
+    pred_marg_ey = torch.mean(torch.exp(pred_marg_-1),0)
     pred_joint_ = pred_joint.reshape(int(y_size),int(len(x_sample)/y_size),1).detach()
     pred_joint_ey = torch.mean(pred_joint_,0)
 
     # Compute the MINE-f (or NWJ) lower bound
-    # Z = torch.tensor(np.exp(1), device=device, dtype=torch.float)
+    Z = torch.tensor(np.exp(1), device=device, dtype=torch.float)
 
-    terms = pred_joint_ey - torch.exp(pred_marg_ey-1) 
-    import pdb
-    pdb.set_trace()
+    terms = pred_joint_ey - pred_marg_ey
+    # import pdb
+    # pdb.set_trace()
     opt_result = lambda_cal_scipy(terms.detach(), eps)
     mi_ma = torch.mean(pred_joint) - torch.mean(
         torch.exp(pred_marg) / Z + torch.log(Z) - 1)
+    mi_ma = torch.mean(pred_joint) - torch.mean(
+        torch.exp(pred_marg-1))
     # import pdb
     # pdb.set_trace()
     return -opt_result.fun
