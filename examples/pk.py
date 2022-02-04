@@ -20,11 +20,16 @@ from torch.autograd import Variable
 import sys, os
 sys.path.append(os.path.dirname(__file__) + "../source/")
 import minebed
+import minebed.networks as mn
+from torch.optim.lr_scheduler import StepLR
+import minebed.static.bed as bed
+
 
 # ------ FUNCTIONS AND CLASSES ------ #
 
-def simulator_pharma(d, prior):
-    
+def simulator_pharma(d, prior, device):
+    # import pdb
+    # pdb.set_trace()
     # constants
     D = 400.
     sig_prop = np.sqrt(0.01)
@@ -36,19 +41,19 @@ def simulator_pharma(d, prior):
     # sample data
     ys = list()
     ys_grad = list()
-    for di in d:
-        
-        # sample noise data
-        eps_1 = np.random.normal(0, sig_prop, prior.shape[0]).reshape(-1, 1)
-        eps_2 = np.random.normal(0, sig_add, prior.shape[0]).reshape(-1, 1)
-    
-        # sample data
-        ysi = (D / V) * (ka / (ka - ke)) * (np.exp(-ke*di) - np.exp(-ka*di)) * (1 + eps_1) + eps_2
-        ys.append(ysi)
-    
-        # sample gradients
-        ysi_grad = (D / V) * (ka / (ka - ke)) * (ka*np.exp(-ka*di) - ke*np.exp(-ke*di)) * (1 + eps_1)
-        ys_grad.append(ysi_grad)
+    # sample noise data
+    eps_1 = torch.empty(prior.shape[0], device = device, dtype = torch.float).normal_(0, sig_prop)
+    eps_2 = torch.empty(prior.shape[0], device = device, dtype = torch.float).normal_(0, sig_add)
+    # eps_1 = torch.normal(0, sig_prop, prior.shape[0]).reshape(-1, 1).to(device)
+    # eps_2 = torch.normal(0, sig_add, prior.shape[0]).reshape(-1, 1).to(device)
+
+    # sample data
+    ysi = (D / V) * (ka / (ka - ke)) * (torch.exp(-ke*d) - torch.exp(-ka*d)) * (1 + eps_1) + eps_2
+    ys.append(ysi)
+
+    # sample gradients
+    ysi_grad = (D / V) * (ka / (ka - ke)) * (ka*torch.exp(-ka*d) - ke*torch.exp(-ke*d)) * (1 + eps_1)
+    ys_grad.append(ysi_grad)
         
     ys = np.array(ys).T[0]
     ys_grad = np.array(ys_grad).T[0]
@@ -74,21 +79,36 @@ if __name__ == "__main__":
     # ------ FILE INPUT ---------- #
     
     inputs = sys.argv[1:]
-    DIM = int(inputs[0])
-    LAMBDA = float(inputs[1])
-    LAMBDA_PERC = int(LAMBDA * 100)
-    H = int(inputs[2])
+    DIM = 1
+    LAMBDA = 1e-3
+    H = 10
+
+    # Optimisation Params: Psi
+    LR_PSI = 1e-3
+    STEP_PSI = 1000
+    GAMMA_PSI = 1.0  # this would require fine-tuning
+
+    # Optimisation Params: Designs
+    LR_D = 1e-2
+    LR_D_init = LR_D
+    STEP_D = 1000
+    GAMMA_D = 1.0  # this would require fine-tuning
+
+    # DIM = int(inputs[0])
+    # LAMBDA = float(inputs[1])
+    # LAMBDA_PERC = int(LAMBDA * 100)
+    # H = int(inputs[2])
 
     # ------ SET HYPERPARAMS ----- #
 
     SEED = 123459
     #DIM = 10
-    DATASIZE = 30000
+    DATASIZE = 20000
     N_EPOCHS = 1 #500 #1000
     N_STEPS = 50000
     BATCHSIZE = DATASIZE #data_size #1000
     RESET=False
-    FILENAME='trainalt_pharma_dim{}_final30k_lambda{}_H{}'.format(DIM, LAMBDA_PERC, H)
+    # FILENAME='trainalt_pharma_dim{}_final30k_lambda{}_H{}'.format(DIM, LAMBDA_PERC, H)
 
     # set seed (don't know if that works...)
     seed_torch(SEED)
@@ -103,6 +123,7 @@ if __name__ == "__main__":
     # Choose Design to initialize at:
     initial_d = np.random.uniform(domain[0], domain[-1], size=DIM).reshape(-1, 1)
 
+
     # ----- Sample parameters and generate data ----- #
 
     # Get regular prior samples
@@ -111,6 +132,7 @@ if __name__ == "__main__":
     param_0 = np.random.normal(m0, sig, DATASIZE).reshape(-1,1) # ka
     param_1 = list()
     fill = 0
+
     while fill < DATASIZE:
 
         logka = param_0[fill]
@@ -119,30 +141,61 @@ if __name__ == "__main__":
         if logka > logke:
             param_1.append(logke)
             fill += 1
+
     param_1 = np.array(param_1).reshape(-1, 1)
     param_1 = np.random.normal(m1, sig, DATASIZE).reshape(-1,1) # ke
     param_2 = np.random.normal(m2, sig, DATASIZE).reshape(-1,1) # V
     prior = np.hstack((param_0, param_1, param_2)) # compute log(theta)
     prior = np.exp(prior) # compute theta
 
+    d = torch.tensor(initial_d, dtype = torch.float, device = device, requires_grad = False)
+    X = torch.tensor(prior, dtype = torch.float, device = device, requires_grad = False)
+    d.to(device)
+    X.to(device)
+
     #dim1, dim2 = prior.reshape(-1, 1).shape[-1], zs[0].reshape(-1,1).shape[-1]+1
     dim1, dim2 = prior.shape[-1], DIM
 
     # define model
-    model = minebed.Net(var1_dim=dim1, var2_dim=dim2, L=1, H=H)
-    
+    # model = minebed.Net(var1_dim=dim1, var2_dim=dim2, L=1, H=H)
+    model = mn.FullyConnected(var1_dim=dim1, var2_dim=dim2, L=1, H=H)
+    model.to(device)
+
+    optimizer_psi = optim.Adam(model.parameters(), lr=LR_PSI, amsgrad=True)
+    optimizer_design = optim.Adam([d], lr=LR_D, amsgrad=True)
+
+    scheduler_psi = StepLR(optimizer_psi, step_size=STEP_PSI, gamma=GAMMA_PSI)
+    scheduler_design = StepLR(optimizer_design, step_size=STEP_D, gamma=GAMMA_D)
+
+
     # define scheduler
     lr_lmbda = LAMBDA
     lrd_lmbda = LAMBDA
-    schedule_step = 5000 #int(N_STEPS / 10)
 
-    # run optimisation
-    loss, mtrained, dtrained, gtrained = minebed.train_alt_minef(
-        model, prior, initial_d, domain, simulator_pharma, 
-        n_epoch=N_EPOCHS, n_steps=N_STEPS, lr=1e-3, lr_d=1e-2,
-        mom_d=0.90, batch_size=BATCHSIZE, reset=RESET, renorm=True, 
-        lr_lmbda=lr_lmbda, schedule_step=schedule_step, lrd_lmbda=lrd_lmbda)
 
-    # save data
-    np.savez('./data/{}.npz'.format(FILENAME), loss=loss, designs=dtrained, gradients=gtrained, model=mtrained)
+    bed_sgd = bed.GradientBasedBED(
+    model=model, optimizer=optimizer_psi, optimizer_design=optimizer_design,
+    scheduler=scheduler_psi, scheduler_design=scheduler_design,
+    simulator=simulator_pharma, prior=X, n_epoch=N_EPOCHS,
+    batch_size=BATCHSIZE, design_bounds=domain, device=device, LB_type='NWJ')
+
+    
+    import pdb
+    pdb.set_trace()
+    print('Start Training:')
+    bed_sgd.train(d)
+    print('Optimal Design:', bed_sgd.designs[-1])
+    import pdb
+    pdb.set_trace()
+    # schedule_step = 5000 #int(N_STEPS / 10)
+
+    # # run optimisation
+    # loss, mtrained, dtrained, gtrained = minebed.train_alt_minef(
+    #     model, prior, initial_d, domain, simulator_pharma, 
+    #     n_epoch=N_EPOCHS, n_steps=N_STEPS, lr=1e-3, lr_d=1e-2,
+    #     mom_d=0.90, batch_size=BATCHSIZE, reset=RESET, renorm=True, 
+    #     lr_lmbda=lr_lmbda, schedule_step=schedule_step, lrd_lmbda=lrd_lmbda)
+
+    # # save data
+    # np.savez('./data/{}.npz'.format(FILENAME), loss=loss, designs=dtrained, gradients=gtrained, model=mtrained)
     
