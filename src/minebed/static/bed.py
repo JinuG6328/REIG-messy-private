@@ -543,13 +543,15 @@ class GradientBasedBED(BED):
 
             # simulate data in full
             y_full, ygrads_full = self.simulator(d, self.prior, self.device)
-
+            # import pdb
+            # pdb.set_trace()
             for b in range(int(self.data_size / self.batch_size)):
 
                 # get batch samples
                 xs, ys, ygrads = self._get_batch(
                     self.prior, y_full, ygrads_full)
-
+                # import pdb
+                # pdb.set_trace()
                 # compute loss
                 loss = self.loss_function(xs, ys, self.model, self.device)
 

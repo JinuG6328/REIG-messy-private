@@ -139,7 +139,9 @@ bed_sgd = bed.GradientBasedBED(
     scheduler=scheduler_psi, scheduler_design=scheduler_design,
     simulator=sim_linear_torch, prior=X, n_epoch=N_EPOCHS,
     batch_size=BATCHSIZE, design_bounds=bounds, device=device, LB_type='NWJ')
-# bed_sgd.train(d)
+import pdb
+pdb.set_trace()
+bed_sgd.train(d)
 
 d_list = np.arange(-10,11,1,dtype=int)
     

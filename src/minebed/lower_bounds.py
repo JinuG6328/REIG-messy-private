@@ -15,6 +15,8 @@ def minef_loss(x_sample, y_sample, model, device):
     y_shuffle = y_sample[idxs]
 
     # Get predictions from network
+    # import pdb
+    # pdb.set_trace()
     pred_joint = model(x_sample, y_sample)
     pred_marg = model(x_sample, y_shuffle)
 

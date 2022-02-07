@@ -1,15 +1,15 @@
 import numpy as np
-# from tqdm import tqdm as tqdm
-# # from joblib import Parallel, delayed
-# from scipy.stats import truncnorm
-# from scipy.stats import binom as binom
-# import os, random
-# import sys
-# import gc
-# # import psutil
-# #import objgraph
+from tqdm import tqdm as tqdm
+from joblib import Parallel, delayed
+from scipy.stats import truncnorm
+from scipy.stats import binom as binom
+import os, random
+import sys
+import gc
+import psutil
+#import objgraph
 
-# # PyTorch stuff
+# PyTorch stuff
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -20,10 +20,6 @@ from torch.autograd import Variable
 import sys, os
 sys.path.append(os.path.dirname(__file__) + "../source/")
 import minebed
-
-import minebed.networks as mn
-import minebed.static.bed as bed
-
 
 # ------ FUNCTIONS AND CLASSES ------ #
 
@@ -60,7 +56,9 @@ def simulator_pharma(d, prior):
     return ys, ys_grad
 
 def seed_torch(seed=2019):
+    random.seed(seed)
     os.environ['PYTHONHASHSEED'] = str(seed)
+    np.random.seed(seed)
     torch.manual_seed(seed)
     torch.cuda.manual_seed(seed)
     torch.cuda.manual_seed_all(seed) # if you are using multi-GPU.
@@ -70,8 +68,7 @@ def seed_torch(seed=2019):
 if __name__ == "__main__":
     
     # ------ FILE INPUT ---------- #
-    # import pdb
-    # pdb.set_trace()
+    
     inputs = sys.argv[1:]
     DIM = int(inputs[0])
     LAMBDA = float(inputs[1])
@@ -81,7 +78,7 @@ if __name__ == "__main__":
     # ------ SET HYPERPARAMS ----- #
 
     SEED = 123459
-    # DIM = 10
+    #DIM = 10
     DATASIZE = 30000
     N_EPOCHS = 1 #500 #1000
     N_STEPS = 50000
@@ -128,8 +125,7 @@ if __name__ == "__main__":
     dim1, dim2 = prior.shape[-1], DIM
 
     # define model
-    model = mn.FullyConnected(var1_dim=dim1, var2_dim=dim2, L=1, H=H)
-    # model = minebed.Net(var1_dim=dim1, var2_dim=dim2, L=1, H=H)
+    model = minebed.Net(var1_dim=dim1, var2_dim=dim2, L=1, H=H)
     
     # define scheduler
     lr_lmbda = LAMBDA
@@ -137,15 +133,11 @@ if __name__ == "__main__":
     schedule_step = 5000 #int(N_STEPS / 10)
 
     # run optimisation
-    loss, mtrained, dtrained, gtrained = bed.GradientBasedBED(
-    # loss, mtrained, dtrained, gtrained = minebed.train_alt_minef(
-        model, prior = prior, design_bounds = domain, simulator = simulator_pharma, 
-        # n_epoch=N_EPOCHS, n_steps=N_STEPS, lr=1e-3, lr_d=1e-2,
-        n_epoch=N_EPOCHS, 
-        batch_size=BATCHSIZE) 
-        # mom_d=0.90, batch_size=BATCHSIZE, reset=RESET, renorm=True, 
-        # lr_lmbda=lr_lmbda, schedule_step=schedule_step, lrd_lmbda=lrd_lmbda)
-        # lr_lmbda=lr_lmbda, schedule_step=schedule_step, lrd_lmbda=lrd_lmbda)
+    loss, mtrained, dtrained, gtrained = minebed.train_alt_minef(
+        model, prior, initial_d, domain, simulator_pharma, 
+        n_epoch=N_EPOCHS, n_steps=N_STEPS, lr=1e-3, lr_d=1e-2,
+        mom_d=0.90, batch_size=BATCHSIZE, reset=RESET, renorm=True, 
+        lr_lmbda=lr_lmbda, schedule_step=schedule_step, lrd_lmbda=lrd_lmbda)
 
     # save data
     np.savez('./data/{}.npz'.format(FILENAME), loss=loss, designs=dtrained, gradients=gtrained, model=mtrained)
