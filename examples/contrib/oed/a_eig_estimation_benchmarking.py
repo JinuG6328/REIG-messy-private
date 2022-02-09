@@ -98,8 +98,7 @@ extrap_design = torch.stack([-1.*torch.ones(20), torch.linspace(-5., 5., 20)], d
 
 
 # Pharamacokinetic designs
-pk_design = torch.linspace(0., 24, 23).unsqueeze(-1)
-
+pk_design = torch.linspace(0., 24, 25).unsqueeze(-1)
 
 ########################################################################################
 # Aux

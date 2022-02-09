@@ -9,7 +9,7 @@ from torch.distributions import constraints
 
 import pyro
 import pyro.distributions as dist
-from pyro.contrib.util import rmv, rvv, iter_plates_to_shape
+from pyro.contrib.util import rmv, rvv, iter_plates_to_shape, rexpand
 
 import math
 
@@ -468,6 +468,9 @@ def known_covariance_linear_model_pk(coef_means, coef_sds, observation_sd_add, o
     model.coef_labels = coef_labels
     return model
 
+# def multi_defined(a,b):
+    
+
 def bayesian_linear_model_pk(design, w_means={}, w_sqrtlambdas={}, re_group_sizes={},
                           re_alphas={}, re_betas={}, obs_sd_add=None, obs_sd_mult=None,
                           alpha_0=None, beta_0=None, response="normal",
@@ -553,21 +556,29 @@ def bayesian_linear_model_pk(design, w_means={}, w_sqrtlambdas={}, re_group_size
 
         w = broadcast_cat(w)
 
-        import pdb
-        pdb.set_trace()
+        # import pdb
+        # pdb.set_trace()
         new_size = torch.ones(len(w.shape))
         new_size[0] = batch_shape[0]
         new_size = tuple(new_size.int().tolist())
         w = w.repeat(new_size)
         w = w.reshape(batch_shape + w.shape[-1:])
 
-        ka, ke, V = w[...,0], w[...,1], w[...,2]
 
+        ka, ke, V = w[...,0], w[...,1], w[...,2]
+        V = rexpand(V,design.shape[-2])
+        V = rexpand(V,design.shape[-1])
+        ke = rexpand(ke,design.shape[-2])
+        ke = rexpand(ke,design.shape[-1])
+        ka = rexpand(ka,design.shape[-2])
+        ka = rexpand(ka,design.shape[-1])
+        import pdb
+        pdb.set_trace()
         ysi = (D / V) * (ka / (ka - ke)) * (torch.exp(-ke*design) - torch.exp(-ka*design))
-        obs_sd = torch.sqrt(ysi**2 + obs_sd)
+        obs_sd = torch.sqrt(ysi**2*obs_sd_mult**2 + obs_sd_add**2)
         
-        obs_sd = obs_sd.repeat(new_size)
-        obs_sd = obs_sd.reshape(batch_shape + obs_sd.shape[-1:])
+        # obs_sd = obs_sd.repeat(new_size)
+        # obs_sd = obs_sd.reshape(batch_shape + obs_sd.shape[-1:])
         # import pdb
         # pdb.set_trace()
         # Run the regressor forward conditioned on inputs
