@@ -53,6 +53,7 @@ __all__ = [
     "GaussianScaleMixture",
     "InverseGamma",
     "LKJCorrCholesky",
+    "LogNormal",
     "MaskedMixture",
     "MixtureOfDiagNormals",
     "MixtureOfDiagNormalsSharedCovariance",

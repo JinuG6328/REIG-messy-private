@@ -9,6 +9,23 @@ from pyro.distributions.torch_distribution import TorchDistributionMixin
 # log_prob on the support of this variable: we can completely avoid tensor ops
 # and merely reshape the self.logits tensor. This is especially important for
 # Pyro models that use enumeration.
+class LogNormal(torch.distributions.LogNormal, TorchDistributionMixin):
+    def __init__(self, loc, scale, validate_args=None):
+        base_dist = Normal(loc, scale)
+        # This differs from torch.distributions.LogNormal only in that base_dist is
+        # a pyro.distributions.Normal rather than a torch.distributions.Normal.
+        super(torch.distributions.LogNormal, self).__init__(
+            base_dist,
+            torch.distributions.transforms.ExpTransform(),
+            validate_args=validate_args,
+        )
+
+    def expand(self, batch_shape, _instance=None):
+        new = self._get_checked_instance(LogNormal, _instance)
+        return super(torch.distributions.LogNormal, self).expand(
+            batch_shape, _instance=new
+        )
+        
 class Categorical(torch.distributions.Categorical, TorchDistributionMixin):
 
     def log_prob(self, value):
