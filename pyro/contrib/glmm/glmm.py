@@ -161,7 +161,8 @@ def sigmoid_location_model(loc_mean, loc_sd, multiplier, observation_sd, loc_lab
             loc_shape = batch_shape_ + (design.shape[-1],)
             loc = pyro.sample(loc_label, dist.Normal(loc_mean_.expand(loc_shape),
                                                      loc_sd.expand(loc_shape)).to_event(1))
-            
+            import pdb
+            pdb.set_trace()            
             mean = rvv(design, multiplier) - loc
 
             if nonuniform_noise:
@@ -412,7 +413,7 @@ def bayesian_linear_model(design, w_means={}, w_sqrtlambdas={}, re_group_sizes={
         w = broadcast_cat(w)
         # import pdb
         # pdb.set_trace()
-        # eps = 0.1
+        eps = 0.1
         # import pdb
         # pdb.set_trace()
         w[...,0] += math.sqrt(eps*2)*10#math.sqrt(10*10 + 1.82*1.82)
@@ -429,6 +430,8 @@ def bayesian_linear_model(design, w_means={}, w_sqrtlambdas={}, re_group_sizes={
         # import pdb
         # pdb.set_trace()
         # Run the regressor forward conditioned on inputs
+        import pdb
+        pdb.set_trace()
         prediction_mean = rmv(design, w)
         if response == "normal":
             # y is an n-vector: hence use .to_event(1)
@@ -530,28 +533,27 @@ def bayesian_linear_model_pk(design, w_means={}, w_sqrtlambdas={}, re_group_size
     """
     # design is size batch x n x p
     # tau is size batch
-    batch_shape = design.shape[:-2]
+    batch_shape = design.shape[:-1]
     # obs_sd_org = obs_sd    
     D = 400.
     obs_sd = torch.tensor([1])
     with ExitStack() as stack:
         batch_shape_ = batch_shape[1:]
-                
+
         for plate in iter_plates_to_shape(batch_shape_):
             stack.enter_context(plate)
 
         obs_sd = obs_sd.expand(batch_shape_ + (1,))
+        # obs_sd = obs_sd.expand(batch_shape_)
 
         # Build the regression coefficient
         w = []
         # Allow different names for different coefficient groups
         # Process fixed effects
-        import pdb
-        pdb.set_trace()
         for name, w_sqrtlambda in w_sqrtlambdas.items():
             w_mean = w_means[name]
             # Place a normal prior on the regression coefficient
-            w_prior = dist.LogNormal(w_mean, obs_sd / w_sqrtlambda).to_event(1)
+            w_prior = dist.Normal(w_mean, obs_sd / w_sqrtlambda).to_event(1)
             w.append(pyro.sample(name, w_prior))
 
         w = broadcast_cat(w)
@@ -566,15 +568,10 @@ def bayesian_linear_model_pk(design, w_means={}, w_sqrtlambdas={}, re_group_size
 
 
         ka, ke, V = w[...,0], w[...,1], w[...,2]
-        V = rexpand(V,design.shape[-2])
-        V = rexpand(V,design.shape[-1])
-        ke = rexpand(ke,design.shape[-2])
-        ke = rexpand(ke,design.shape[-1])
-        ka = rexpand(ka,design.shape[-2])
-        ka = rexpand(ka,design.shape[-1])
-        import pdb
-        pdb.set_trace()
-        ysi = (D / V) * (ka / (ka - ke)) * (torch.exp(-ke*design) - torch.exp(-ka*design))
+        design_ = design.squeeze(-1)
+
+        ysi = (D / V) * (ka / (ka - ke)) * (torch.exp(-ke*design_) - torch.exp(-ka*design_))
+        ysi = ysi.unsqueeze(-1)
         obs_sd = torch.sqrt(ysi**2*obs_sd_mult**2 + obs_sd_add**2)
         
         # obs_sd = obs_sd.repeat(new_size)
@@ -582,21 +579,9 @@ def bayesian_linear_model_pk(design, w_means={}, w_sqrtlambdas={}, re_group_size
         # import pdb
         # pdb.set_trace()
         # Run the regressor forward conditioned on inputs
-        prediction_mean = ysi
-        if response == "normal":
-            # y is an n-vector: hence use .to_event(1)
-            return pyro.sample(response_label, dist.Normal(prediction_mean, obs_sd).to_event(1))
-        elif response == "bernoulli":
-            return pyro.sample(response_label, dist.Bernoulli(logits=prediction_mean).to_event(1))
-        elif response == "sigmoid":
-            # You can add loc via the linear model itself
-            k = k.expand(prediction_mean.shape)
-            response_dist = dist.CensoredSigmoidNormal(
-                loc=k * prediction_mean, scale=k * obs_sd, upper_lim=1. - epsilon, lower_lim=epsilon
-            ).to_event(1)
-            return pyro.sample(response_label, response_dist)
-        else:
-            raise ValueError("Unknown response distribution: '{}'".format(response))
+        # prediction_mean = ysi
+        # y is an n-vector: hence use .to_event(1)
+        return pyro.sample(response_label, dist.Normal(ysi, obs_sd).to_event(1))
 
 # TODO replace this guide with one allowing correlation between
 # regression coefficients (necessary!)

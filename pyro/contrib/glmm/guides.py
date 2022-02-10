@@ -90,6 +90,8 @@ class LinearModelPosteriorGuide(nn.Module):
         :param bool use_softplus: whether to transform the regressor by a softplus transform: useful if the
                                   regressor should be nonnegative but close to zero.
         """
+        import pdb
+        pdb.set_trace()
         super(LinearModelPosteriorGuide, self).__init__()
         # Represent each parameter group as independent Gaussian
         # Making a weak mean-field assumption
@@ -105,10 +107,14 @@ class LinearModelPosteriorGuide(nn.Module):
         self.softplus = nn.Softplus()
 
     def get_params(self, y_dict, design, target_labels):
+        import pdb
+        pdb.set_trace()
         y = torch.cat(list(y_dict.values()), dim=-1)
         return self.linear_model_formula(y, design, target_labels)
 
     def linear_model_formula(self, y, design, target_labels):
+        import pdb
+        pdb.set_trace()
         if self.use_softplus:
             mu = {l: rmv(self.softplus(self.regressor[l]), y) for l in target_labels}
         else:
@@ -119,7 +125,8 @@ class LinearModelPosteriorGuide(nn.Module):
         return mu, scale_tril
 
     def forward(self, y_dict, design, observation_labels, target_labels):
-
+        import pdb
+        pdb.set_trace()
         pyro.module("posterior_guide", self)
 
         # Returns two dicts from labels -> tensors
@@ -129,6 +136,66 @@ class LinearModelPosteriorGuide(nn.Module):
             w_dist = dist.MultivariateNormal(mu[l], scale_tril=scale_tril[l])
             pyro.sample(l, w_dist)
 
+class LinearModelPosteriorGuide_pk(nn.Module):
+    def __init__(self, d, w_sizes, y_sizes, regressor_init=0., scale_tril_init=3., use_softplus=True, **kwargs):
+        """
+        Guide for linear models. No amortisation happens over designs.
+        Amortisation over data is taken care of by analytic formulae for
+        linear models (heavy use of truth).
+
+        :param tuple d: the shape by which to expand the guide parameters, e.g. `(num_batches, num_designs)`.
+        :param dict w_sizes: map from variable string names to int, indicating the dimension of each
+                             weight vector in the linear model.
+        :param float regressor_init: initial value for the regressor matrix used to learn the posterior mean.
+        :param float scale_tril_init: initial value for posterior `scale_tril` parameter.
+        :param bool use_softplus: whether to transform the regressor by a softplus transform: useful if the
+                                  regressor should be nonnegative but close to zero.
+        """
+        super(LinearModelPosteriorGuide_pk, self).__init__()
+        # Represent each parameter group as independent Gaussian
+        # Making a weak mean-field assumption
+        # To avoid this- combine labels
+        import pdb
+        pdb.set_trace()
+        if not isinstance(d, (tuple, list, torch.Tensor)):
+            d = (d,)
+        self.regressor = nn.ParameterDict({l: nn.Parameter(
+                regressor_init * torch.ones(*(d + (p, sum(y_sizes.values()))))) for l, p in w_sizes.items()})
+        self.scale_tril = nn.ParameterDict({l: nn.Parameter(
+                scale_tril_init * lexpand(torch.eye(p), *d)) for l, p in w_sizes.items()})
+        self.w_sizes = w_sizes
+        self.use_softplus = use_softplus
+        self.softplus = nn.Softplus()
+
+    def get_params(self, y_dict, design, target_labels):
+        import pdb
+        pdb.set_trace()
+        y = torch.cat(list(y_dict.values()), dim=-1)
+        return self.linear_model_formula(y, design, target_labels)
+
+    def linear_model_formula(self, y, design, target_labels):
+        import pdb
+        pdb.set_trace()
+        if self.use_softplus:
+            mu = {l: rmv(self.softplus(self.regressor[l]), y) for l in target_labels}
+        else:
+            mu = {l: rmv(self.regressor[l], y) for l in target_labels}
+        
+        scale_tril = {l: rtril(self.scale_tril['w']) for l in target_labels}
+
+        return mu, scale_tril
+
+    def forward(self, y_dict, design, observation_labels, target_labels):
+        import pdb
+        pdb.set_trace()
+        pyro.module("posterior_guide", self)
+
+        # Returns two dicts from labels -> tensors
+        mu, scale_tril = self.get_params(y_dict, design, target_labels)
+
+        for l in target_labels:
+            w_dist = dist.MultivariateNormal(mu[l], scale_tril=scale_tril[l])
+            pyro.sample(l, w_dist)
 
 class LinearModelLaplaceGuide(nn.Module):
     """
