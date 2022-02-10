@@ -28,7 +28,7 @@ from pyro.contrib.glmm.guides import (
     LinearModelPosteriorGuide, NormalInverseGammaPosteriorGuide, SigmoidPosteriorGuide, LogisticPosteriorGuide,
     LogisticMarginalGuide, LogisticLikelihoodGuide, SigmoidMarginalGuide, SigmoidLikelihoodGuide,
     NormalMarginalGuide, NormalLikelihoodGuide, SigmoidLocationPosteriorGuide, LinearModelLaplaceGuide,
-    LogisticExtrapolationLikelihoodGuide, LogisticExtrapolationPosteriorGuide
+    LogisticExtrapolationLikelihoodGuide, LogisticExtrapolationPosteriorGuide, LinearModelPosteriorGuide_pk
 )
 from pyro.contrib.glmm.critics import (
     LinearModelAmortizedClassifier, LinearModelClassifier, SigmoidLocationClassifier,
@@ -230,7 +230,7 @@ CASES = [
             # (nmc, {"N1": 130, "N2" : 100, "M": 130}),     
             (ace,
              {"num_samples": [1, 10, 1, 2], "num_steps": 1400, "final_num_samples": [10, 100, 1, 1000],
-              "guide": (LinearModelPosteriorGuide, {"regressor_init": -3.,
+              "guide": (LinearModelPosteriorGuide_pk, {"regressor_init": -3.,
                                                     "scale_tril_init": torch.tensor([[0.2236, 0., 0.], [0., 0.2236, 0.], [0., 0., 0.2236] ])}),
               "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),    
             # (vnmc,
@@ -275,7 +275,7 @@ CASES = [
         [   
             # (nmc, {"N1": 130, "N2" : 100, "M": 130}),     
             (ace,
-             {"num_samples": [1, 10, 1, 2], "num_steps": 1400, "final_num_samples": [10, 100, 1, 1000],
+             {"num_samples": [1, 21, 1, 2], "num_steps": 1400, "final_num_samples": [10, 100, 1, 1000],
               "guide": (LinearModelPosteriorGuide, {"regressor_init": -3.,
                                                     "scale_tril_init": torch.tensor([[10., 0.], [0., 1/.55]])}),
               "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),    
@@ -589,13 +589,31 @@ def main(case_tags, estimator_tags, num_runs, num_parallel, experiment_name, see
                             param_func, param_params = value
                             # Communicate some size attributes to the guide
                             if "guide" in key or "classifier" in key or key == "T":
-                                param_params.update({"d": expanded_design.shape[:-2],
-                                                     "w_sizes": model.w_sizes,
-                                                     "y_sizes": {model.observation_label: expanded_design.shape[-2]}})
+                                if case[-1] == ['pk']:
+                                    param_params.update({"d": expanded_design.shape[:-1],
+                                                         "w_sizes": model.w_sizes,
+                                                         "y_sizes": {model.observation_label: expanded_design.shape[-1]}})
+                                else:
+                                    param_params.update({"d": expanded_design.shape[:-2],
+                                                         "w_sizes": model.w_sizes,
+                                                         "y_sizes": {model.observation_label: expanded_design.shape[-2]}})
                             results["estimator_params"][key] = param_params
                             kwargs[key] = param_func(**param_params)
                         else:
                             results["estimator_params"][key] = value
+                    
+                    # for key, value in list(kwargs.items()):
+                    #     if isinstance(value, tuple):
+                    #         param_func, param_params = value
+                    #         # Communicate some size attributes to the guide
+                    #         if "guide" in key or "classifier" in key or key == "T":
+                    #             param_params.update({"d": expanded_design.shape[:-2],
+                    #                                  "w_sizes": model.w_sizes,
+                    #                                  "y_sizes": {model.observation_label: expanded_design.shape[-2]}})
+                    #         results["estimator_params"][key] = param_params
+                    #         kwargs[key] = param_func(**param_params)
+                    #     else:
+                    #         results["estimator_params"][key] = value
                     # import pdb
                     # pdb.set_trace()
                     t = time.time()
