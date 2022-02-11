@@ -98,7 +98,7 @@ extrap_design = torch.stack([-1.*torch.ones(20), torch.linspace(-5., 5., 20)], d
 
 
 # Pharamacokinetic designs
-pk_design = torch.linspace(0., 24, 25).unsqueeze(-1)
+pk_design = torch.linspace(0.5, 23.5, 24).unsqueeze(-1)
 
 ########################################################################################
 # Aux
@@ -218,7 +218,7 @@ CASES = [
     #############################################################################################################
     Case(
         "Linear regression model",
-        (known_covariance_linear_model_pk,     {"coef_means": torch.tensor([0., np.log(0.1), np.log(20)]),
+        (known_covariance_linear_model_pk,     {"coef_means": torch.tensor([0., np.log(0.1), np.log(20)]).float(),
                                          "coef_sds": torch.tensor([0.2236, 0.2236, 0.2236]),
                                          "observation_sd_add": torch.tensor(0.1), 
                                          "observation_sd_mult": torch.tensor(0.01), 
@@ -227,11 +227,16 @@ CASES = [
         "y",
         "w",
         [   
-            # (nmc, {"N1": 130, "N2" : 100, "M": 130}),     
+            # (nmc, {"N1": 200, "N2" : 200, "M": 1000}),     
+            # (ace,
+            #  {"num_samples": [1, 10, 1, 2], "num_steps": 1400, "final_num_samples": [10, 100, 1, 1000],
+            #   "guide": (LinearModelPosteriorGuide, {"regressor_init": 3.,
+            #                                         "scale_tril_init": torch.tensor([[0.2236, 0., 0.], [0., 0.2236, 0.], [0., 0., 0.2236] ])}),
+            #   "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),    
             (ace,
              {"num_samples": [1, 10, 1, 2], "num_steps": 1400, "final_num_samples": [10, 100, 1, 1000],
-              "guide": (LinearModelPosteriorGuide_pk, {"regressor_init": -3.,
-                                                    "scale_tril_init": torch.tensor([[0.2236, 0., 0.], [0., 0.2236, 0.], [0., 0., 0.2236] ])}),
+              "guide": (LinearModelPosteriorGuide_pk, {"regressor_init": 3.,
+                                                    "scale_tril_init": 0.05}),
               "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),    
             # (vnmc,
             #  {"num_samples": [1, 10, 1, 2], "num_steps": 1400, "final_num_samples": [20, 100, 1, 30],

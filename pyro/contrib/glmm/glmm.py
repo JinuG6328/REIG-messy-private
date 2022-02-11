@@ -413,10 +413,10 @@ def bayesian_linear_model(design, w_means={}, w_sqrtlambdas={}, re_group_sizes={
         w = broadcast_cat(w)
         # import pdb
         # pdb.set_trace()
-        eps = 0.1
-        # import pdb
-        # pdb.set_trace()
-        w[...,0] += math.sqrt(eps*2)*10#math.sqrt(10*10 + 1.82*1.82)
+        # eps = 0.1
+        # # import pdb
+        # # pdb.set_trace()
+        # w[...,0] += math.sqrt(eps*2)*10#math.sqrt(10*10 + 1.82*1.82)
         # kl(p,q) = log s_2/s_1  + (s_1^2 + (mu1-mu2)^2) / (2 s_2^2)  - 1 / 2 = eps
         # import pdb
         # pdb.set_trace()
@@ -536,7 +536,7 @@ def bayesian_linear_model_pk(design, w_means={}, w_sqrtlambdas={}, re_group_size
     batch_shape = design.shape[:-1]
     # obs_sd_org = obs_sd    
     D = 400.
-    obs_sd = torch.tensor([1])
+    obs_sd = torch.tensor([1]).float()
     with ExitStack() as stack:
         batch_shape_ = batch_shape[1:]
 
@@ -550,14 +550,17 @@ def bayesian_linear_model_pk(design, w_means={}, w_sqrtlambdas={}, re_group_size
         w = []
         # Allow different names for different coefficient groups
         # Process fixed effects
+        # import pdb
+        # pdb.set_trace()
         for name, w_sqrtlambda in w_sqrtlambdas.items():
             w_mean = w_means[name]
             # Place a normal prior on the regression coefficient
-            w_prior = dist.Normal(w_mean, obs_sd / w_sqrtlambda).to_event(1)
+            w_prior = dist.LogNormal(w_mean, obs_sd / w_sqrtlambda).to_event(1)
             w.append(pyro.sample(name, w_prior))
 
         w = broadcast_cat(w)
-
+        index = w[...,0] > w[...,1]
+        w[index==False] = torch.index_select(w[index==False],1,torch.LongTensor([1,0,2]))
         # import pdb
         # pdb.set_trace()
         new_size = torch.ones(len(w.shape))
@@ -573,7 +576,8 @@ def bayesian_linear_model_pk(design, w_means={}, w_sqrtlambdas={}, re_group_size
         ysi = (D / V) * (ka / (ka - ke)) * (torch.exp(-ke*design_) - torch.exp(-ka*design_))
         ysi = ysi.unsqueeze(-1)
         obs_sd = torch.sqrt(ysi**2*obs_sd_mult**2 + obs_sd_add**2)
-        
+        # import pdb
+        # pdb.set_trace()
         # obs_sd = obs_sd.repeat(new_size)
         # obs_sd = obs_sd.reshape(batch_shape + obs_sd.shape[-1:])
         # import pdb
@@ -581,7 +585,10 @@ def bayesian_linear_model_pk(design, w_means={}, w_sqrtlambdas={}, re_group_size
         # Run the regressor forward conditioned on inputs
         # prediction_mean = ysi
         # y is an n-vector: hence use .to_event(1)
+        # import pdb
+        # pdb.set_trace()
         return pyro.sample(response_label, dist.Normal(ysi, obs_sd).to_event(1))
+        # return asdf
 
 # TODO replace this guide with one allowing correlation between
 # regression coefficients (necessary!)

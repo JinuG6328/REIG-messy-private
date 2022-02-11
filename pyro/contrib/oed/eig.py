@@ -256,9 +256,10 @@ def nmc_eig(model, design, observation_labels, target_labels=None,
     expanded_design = lexpand(design, N1, N2) # N1 copies of the likelihood
     trace = poutine.trace(model).get_trace(expanded_design)
     trace.compute_log_prob()
-
+    import pdb
+    pdb.set_trace()
     # trace = poutine.trace(model).get_trace(expanded_design2)
-    trace.compute_log_prob()
+    # trace.compute_log_prob()
 
     if M_prime is not None:
         y_dict = {l: lexpand(trace.nodes[l]["value"], M_prime) for l in observation_labels}
@@ -1249,7 +1250,7 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
         y_dict = {l: lexpand(trace.nodes[l]["value"], M1, M2) for l in observation_labels}
         y_dict_unexp = {l: trace.nodes[l]["value"] for l in observation_labels}
         theta_dict = {l: trace.nodes[l]["value"] for l in target_labels}
-
+        
         trace.compute_log_prob()
         # prior + likelihood
         marginal_terms_cross = sum(trace.nodes[l]["log_prob"] for l in observation_labels)
@@ -1260,20 +1261,27 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
         reguide_trace = poutine.trace(pyro.condition(guide, data=theta_dict)).get_trace(
             y_dict_unexp, expanded_design, observation_labels, target_labels
         )
+        import pdb
+        pdb.set_trace()
         reguide_trace.compute_log_prob()
         marginal_terms_cross -= sum(reguide_trace.nodes[l]["log_prob"] for l in target_labels)
         
         # Sample M times from q(theta | y, d) for each y
         conditional_guide = pyro.condition(guide, data=y_dict)
+        
         guide_trace = poutine.trace(conditional_guide).get_trace(
             y_dict, reexpanded_design, observation_labels, target_labels)
 
         theta_y_dict = {l: guide_trace.nodes[l]["value"] for l in target_labels}
         theta_y_dict.update(y_dict)
+        if torch.sum(guide_trace.nodes['w']['value']<0):
+            import pdb
+            pdb.set_trace()
         guide_trace.compute_log_prob()
 
         # Re-run that through the model to compute the joint
         modelp = pyro.condition(model, data=theta_y_dict)
+
         model_trace = poutine.trace(modelp).get_trace(reexpanded_design)
         model_trace.compute_log_prob()
 
