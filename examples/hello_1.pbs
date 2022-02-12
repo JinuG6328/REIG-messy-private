@@ -2,7 +2,7 @@
 #PBS -N hello
 #PBS -A GT-tisaac3-FY20Phase3
 #PBS -l nodes=2:ppn=4:nvidiagpu
-#PBS -l walltime=00:05:00
+#PBS -l walltime=10:00:00
 #PBS -o try
 #PBS -M jgo31@gatech.edu
 
