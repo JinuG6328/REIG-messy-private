@@ -29,40 +29,6 @@ import matplotlib.pyplot as plt
 
 # ------ FUNCTIONS AND CLASSES ------ #
 
-def simulator_pharma_cpu(d, prior, device):
-    
-    # constants
-    D = 400.
-    sig_prop = np.sqrt(0.01)
-    sig_add = np.sqrt(0.1)
-    import pdb
-    pdb.set_trace()
-    # reshape priors
-    ka, ke, V = prior[:,0].reshape(-1, 1), prior[:,1].reshape(-1, 1), prior[:,2].reshape(-1, 1)
-    
-    # sample data
-    ys = list()
-    ys_grad = list()
-    for di in d:
-        
-        # sample noise data
-        eps_1 = np.random.normal(0, sig_prop, prior.shape[0]).reshape(-1, 1)
-        eps_2 = np.random.normal(0, sig_add, prior.shape[0]).reshape(-1, 1)
-    
-        # sample data
-        ysi = (D / V) * (ka / (ka - ke)) * (np.exp(-ke*di) - np.exp(-ka*di)) * (1 + eps_1) + eps_2
-        ys.append(ysi.detach().numpy())
-    
-        # sample gradients
-        ysi_grad = (D / V) * (ka / (ka - ke)) * (ka*np.exp(-ka*di) - ke*np.exp(-ke*di)) * (1 + eps_1)
-        ys_grad.append(ysi_grad.detach().numpy())
-    import pdb
-    pdb.set_trace()
-    ys = np.array(ys).T[0]
-    ys_grad = np.array(ys_grad).T[0]
-    
-    return ys, ys_grad
-
 def simulator_pharma(d, prior, device):
     # import pdb
     # pdb.set_trace()
@@ -107,7 +73,7 @@ def simulator_pharma(d, prior, device):
     return ys, ys_grad
 
 
-def seed_torch(seed=2019):
+def seed_torch(seed=2022):
     random.seed(seed)
     os.environ['PYTHONHASHSEED'] = str(seed)
     np.random.seed(seed)
@@ -131,7 +97,7 @@ if __name__ == "__main__":
     H = 10
 
     # Optimisation Params: Psi
-    LR_PSI = 5e-3
+    LR_PSI = 1e-3
     STEP_PSI = 2000
     GAMMA_PSI = 1.0  # this would require fine-tuning
 
@@ -150,8 +116,8 @@ if __name__ == "__main__":
 
     SEED = 123459
     #DIM = 10
-    DATASIZE = 20000
-    N_EPOCHS = 5000 #500 #1000
+    DATASIZE = 5000
+    N_EPOCHS = 2000 #500 #1000
     # N_STEPS = 50000
     BATCHSIZE = DATASIZE #data_size #1000
     RESET=False
@@ -226,11 +192,13 @@ if __name__ == "__main__":
     simulator=simulator_pharma, prior=X, n_epoch=N_EPOCHS,
     batch_size=BATCHSIZE, design_bounds=domain, device=device, LB_type='NWJ')
 
-    
-    d_list = np.arange(0,25,1,dtype=int)
+    d_list = np.arange(1,24,1,dtype=int)
+    # import pdb
+    # pdb.set_trace()
+    # d_list = np.array([0.551])
     y_size = 10
     print('Start Training:')
-    import pdb
+    # import pdb
     # pdb.set_trace()
     eig_list = []
     reig_list_01 = []
@@ -238,6 +206,8 @@ if __name__ == "__main__":
     reig_list_0001 = []
     for i in d_list:
         d = torch.tensor(i.reshape(-1,1), dtype=torch.float, device=device, requires_grad=False)
+        # import pdb
+        # pdb.set_trace()
         d.to(device)
         bed_sgd.train_psi(d)
         eig_list.append(bed_sgd.mutual[-1])
@@ -246,20 +216,25 @@ if __name__ == "__main__":
         reig_list_001.append(bed_sgd.evaluate(d, y_size,eps=0.01))
         reig_list_0001.append(bed_sgd.evaluate(d, y_size,eps=0.001))
 
-    import pdb
-    pdb.set_trace()
-    plt.plot(d_list, eig_list, label = 'EIG')
-    plt.xlabel("xi")
-    plt.ylabel("EIG")
-    plt.ylim([0,1])
-    plt.show()
-    import pdb
-    pdb.set_trace()
-    print('Start Training:')
-    # bed_sgd.train_psi(d)
-    print('Optimal Design:', bed_sgd.designs[-1])
-    import pdb
-    pdb.set_trace()
+    np.save('eig_list.npy', eig_list)
+    np.save('d_list.npy', d_list)
+    np.save('reig_list_01', reig_list_01)
+    np.save('reig_list_001',reig_list_001)
+    np.save('reig_list_0001', reig_list_0001)
+    # import pdb
+    # pdb.set_trace()
+    # plt.plot(d_list, eig_list, label = 'EIG')
+    # plt.xlabel("xi")
+    # plt.ylabel("EIG")
+    # plt.ylim([0,1])
+    # plt.show()
+    # import pdb
+    # pdb.set_trace()
+    # print('Start Training:')
+    # # bed_sgd.train_psi(d)
+    # print('Optimal Design:', bed_sgd.designs[-1])
+    # import pdb
+    # pdb.set_trace()
     # schedule_step = 5000 #int(N_STEPS / 10)
     
     plt.plot(d_list, eig_list, label = 'EIG')
@@ -270,7 +245,9 @@ if __name__ == "__main__":
     plt.xlabel('xi 0 to 24')
     plt.ylabel('EIG vs REGI')
     plt.legend(loc='best')
-    plt.show()
+    plt.savefig('eigvreig.png')
+
+    # plt.show()
     # plt.legend(loc='best')
     # # run optimisation
     # loss, mtrained, dtrained, gtrained = minebed.train_alt_minef(

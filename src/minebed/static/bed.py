@@ -564,7 +564,8 @@ class GradientBasedBED(BED):
 
                 # Perform opt steps for NN
                 self.optimizer.step()  # NN params
-
+                self.optimizer_design.step()
+                
                 # save a few things to lists
                 self.mutual[entry] = -loss.clone().detach()
                 entry += 1
@@ -626,7 +627,9 @@ class GradientBasedBED(BED):
             self.n_epoch,
             dtype=torch.float, device=self.device)
         entry = 0
+
         loss_history = []
+
         for epoch in tqdm(range(self.n_epoch), leave=True, disable=False):
 
             # simulate data in full
@@ -643,7 +646,7 @@ class GradientBasedBED(BED):
 
                 # Zero grad the NN optimizer
                 self.optimizer.zero_grad()
-                # self.optimizer_design.zero_grad()
+                self.optimizer_design.zero_grad()
 
                 # Back-Propagation
                 loss.backward()
@@ -654,8 +657,10 @@ class GradientBasedBED(BED):
                 # save a few things to lists
                 self.mutual[entry] = -loss.clone().detach()
                 entry += 1
+
             if epoch%100 == 0:
                 loss_history.append(-loss.cpu().detach().numpy())
+
             # # Perform opt steps for Design
             # self.optimizer_design.zero_grad()
             # d.grad = self.grad_function(
