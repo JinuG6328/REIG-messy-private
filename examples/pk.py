@@ -204,6 +204,7 @@ if __name__ == "__main__":
     reig_list_01 = []
     reig_list_001 = []
     reig_list_0001 = []
+    checking = []
     for i in d_list:
         d = torch.tensor(i.reshape(-1,1), dtype=torch.float, device=device, requires_grad=False)
         # import pdb
@@ -215,12 +216,13 @@ if __name__ == "__main__":
         reig_list_01.append(bed_sgd.evaluate(d, y_size,eps=0.1))
         reig_list_001.append(bed_sgd.evaluate(d, y_size,eps=0.01))
         reig_list_0001.append(bed_sgd.evaluate(d, y_size,eps=0.001))
-
+        checking.append(bed_sgd.designs[:,0,0])
     np.save('eig_list.npy', eig_list)
     np.save('d_list.npy', d_list)
     np.save('reig_list_01', reig_list_01)
     np.save('reig_list_001',reig_list_001)
     np.save('reig_list_0001', reig_list_0001)
+    np.save('checking', checking)
     # import pdb
     # pdb.set_trace()
     # plt.plot(d_list, eig_list, label = 'EIG')
@@ -233,8 +235,8 @@ if __name__ == "__main__":
     # print('Start Training:')
     # # bed_sgd.train_psi(d)
     # print('Optimal Design:', bed_sgd.designs[-1])
-    # import pdb
-    # pdb.set_trace()
+    import pdb
+    pdb.set_trace()
     # schedule_step = 5000 #int(N_STEPS / 10)
     
     plt.plot(d_list, eig_list, label = 'EIG')
