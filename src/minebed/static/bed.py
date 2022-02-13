@@ -662,7 +662,7 @@ class GradientBasedBED(BED):
                 loss_history.append(-loss.cpu().detach().numpy())
 
             # # Perform opt steps for Design
-            # self.optimizer_design.zero_grad()
+            self.optimizer_design.zero_grad()
             # d.grad = self.grad_function(
             #     self.prior, y_full, ygrads_full, self.model, self.device)
             # self.optimizer_design.step()  # Designs

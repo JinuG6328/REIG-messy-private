@@ -117,7 +117,7 @@ if __name__ == "__main__":
     SEED = 123459
     #DIM = 10
     DATASIZE = 50000
-    N_EPOCHS = 20000 #500 #1000
+    N_EPOCHS = 50000 #500 #1000
     # N_STEPS = 50000
     BATCHSIZE = DATASIZE #data_size #1000
     RESET=False
@@ -235,12 +235,9 @@ if __name__ == "__main__":
     # print('Start Training:')
     # # bed_sgd.train_psi(d)
     # print('Optimal Design:', bed_sgd.designs[-1])
-    import pdb
-    pdb.set_trace()
     # schedule_step = 5000 #int(N_STEPS / 10)
     
     plt.plot(d_list, eig_list, label = 'EIG')
-    # lt.plot(d_list, eig_list, label = 'EIG')
     plt.plot(d_list, reig_list_01, label = 'REIG_0.1')
     plt.plot(d_list, reig_list_001, label = 'REIG_0.01')
     plt.plot(d_list, reig_list_0001, label = 'REIG_0.001')
