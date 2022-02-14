@@ -217,8 +217,8 @@ CASES = [
     # Linear model, Pharamacokinetic testing
     #############################################################################################################
     Case(
-        "Linear regression model",
-        (known_covariance_linear_model_pk,     {"coef_means": torch.tensor([0., np.log(0.1), np.log(20)]).float(),
+        "Pharamacokinetic model",
+        (known_covariance_linear_model_pk,     {"coef_means": torch.tensor([np.log(1), np.log(0.1), np.log(20)]).float(),
                                          "coef_sds": torch.tensor([0.2236, 0.2236, 0.2236]),
                                          "observation_sd_add": torch.tensor(0.1), 
                                          "observation_sd_mult": torch.tensor(0.01), 
@@ -227,7 +227,7 @@ CASES = [
         "y",
         "w",
         [   
-            # (nmc, {"N1": 200, "N2" : 200, "M": 1000}),     
+            # (nmc, {"N1": 1, "N2" : 30000, "M": 1000}),     
             # (ace,
             #  {"num_samples": [1, 10, 1, 2], "num_steps": 1400, "final_num_samples": [10, 100, 1, 1000],
             #   "guide": (LinearModelPosteriorGuide, {"regressor_init": 3.,
@@ -594,6 +594,8 @@ def main(case_tags, estimator_tags, num_runs, num_parallel, experiment_name, see
                             param_func, param_params = value
                             # Communicate some size attributes to the guide
                             if "guide" in key or "classifier" in key or key == "T":
+                                # import pdb
+                                # pdb.set_trace()
                                 if case[-1] == ['pk']:
                                     param_params.update({"d": expanded_design.shape[:-1],
                                                          "w_sizes": model.w_sizes,

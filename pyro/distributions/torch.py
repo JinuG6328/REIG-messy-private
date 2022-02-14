@@ -3,7 +3,7 @@ from torch.distributions import constraints
 
 from pyro.distributions.constraints import IndependentConstraint
 from pyro.distributions.torch_distribution import TorchDistributionMixin
-
+import math
 
 # This overloads .log_prob() and .enumerate_support() to speed up evaluating
 # log_prob on the support of this variable: we can completely avoid tensor ops
@@ -25,6 +25,61 @@ class LogNormal(torch.distributions.LogNormal, TorchDistributionMixin):
         return super(torch.distributions.LogNormal, self).expand(
             batch_shape, _instance=new
         )
+
+    def log_prob(self, value):
+        intmed = -torch.log(value) - torch.log(self.scale) - torch.log(torch.sqrt(torch.tensor(2*torch.pi))) - torch.square(torch.log(value) - self.loc)/(2*torch.square(self.scale))
+        return intmed
+        # import pdb
+        # pdb.set_trace()
+        # return torch.sum(intmed, -1)
+
+        # if getattr(value, '_pyro_categorical_support', None) == id(self):
+        #     # Assume value is a reshaped torch.arange(event_shape[0]).
+        #     # In this case we can call .reshape() rather than torch.gather().
+        #     if not torch._C._get_tracing_state():
+        #         if self._validate_args:
+        #             self._validate_sample(value)
+        #         assert value.size(0) == self.logits.size(-1)
+        #     logits = self.logits
+        #     if logits.dim() <= value.dim():
+        #         logits = logits.reshape((1,) * (1 + value.dim() - logits.dim()) + logits.shape)
+        #     if not torch._C._get_tracing_state():
+        #         assert logits.size(-1 - value.dim()) == 1
+        #     return logits.transpose(-1 - value.dim(), -1).squeeze(-1)
+        # return super(Categorical, self).log_prob(value)
+
+    def sample(self, sample_shape=torch.Size()):
+        import pdb
+        pdb.set_trace()
+        with torch.no_grad():
+            x = self.base_dist.sample(sample_shape)
+            x[x > self.upper_lim] = self.upper_lim
+            x[x < self.lower_lim] = self.lower_lim
+            return x
+
+    # def rsample(self, sample_shape=torch.Size()):
+    #     # import pdb
+    #     # pdb.set_trace()
+    #     x = self.base_dist.sample(sample_shape)
+    #     x[x > self.upper_lim] = self.upper_lim
+    #     x[x < self.lower_lim] = self.lower_lim
+    #     return x
+
+    def cdf(self, value):
+        import pdb
+        pdb.set_trace()
+        if self._validate_args:
+            self.base_dist._validate_sample(value)
+        cdf = self.base_dist.cdf(value)
+        cdf[value >= self.upper_lim] = 1.
+        cdf[value < self.lower_lim] = 0.
+
+    def icdf(self, value):
+        import pdb
+        pdb.set_trace()
+        # Is this even possible?
+        raise NotImplementedError
+
         
 class Categorical(torch.distributions.Categorical, TorchDistributionMixin):
 

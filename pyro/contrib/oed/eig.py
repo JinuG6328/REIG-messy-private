@@ -256,8 +256,6 @@ def nmc_eig(model, design, observation_labels, target_labels=None,
     expanded_design = lexpand(design, N1, N2) # N1 copies of the likelihood
     trace = poutine.trace(model).get_trace(expanded_design)
     trace.compute_log_prob()
-    import pdb
-    pdb.set_trace()
     # trace = poutine.trace(model).get_trace(expanded_design2)
     # trace.compute_log_prob()
 
@@ -1250,7 +1248,8 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
         y_dict = {l: lexpand(trace.nodes[l]["value"], M1, M2) for l in observation_labels}
         y_dict_unexp = {l: trace.nodes[l]["value"] for l in observation_labels}
         theta_dict = {l: trace.nodes[l]["value"] for l in target_labels}
-        
+        # import pdb
+        # pdb.set_trace()
         trace.compute_log_prob()
         # prior + likelihood
         marginal_terms_cross = sum(trace.nodes[l]["log_prob"] for l in observation_labels)
@@ -1261,10 +1260,11 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
         reguide_trace = poutine.trace(pyro.condition(guide, data=theta_dict)).get_trace(
             y_dict_unexp, expanded_design, observation_labels, target_labels
         )
-        import pdb
-        pdb.set_trace()
+        # import pdb
+        # pdb.set_trace()
         reguide_trace.compute_log_prob()
-        marginal_terms_cross -= sum(reguide_trace.nodes[l]["log_prob"] for l in target_labels)
+        intmed = sum(reguide_trace.nodes[l]["log_prob"] for l in target_labels)
+        marginal_terms_cross -= torch.sum(intmed,-1)
         
         # Sample M times from q(theta | y, d) for each y
         conditional_guide = pyro.condition(guide, data=y_dict)
@@ -1286,7 +1286,8 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
         model_trace.compute_log_prob()
 
         # - posterior distribution
-        marginal_terms_proposal = -sum(guide_trace.nodes[l]["log_prob"] for l in target_labels)
+        intmed1 = -sum(guide_trace.nodes[l]["log_prob"] for l in target_labels)
+        marginal_terms_proposal = torch.sum(intmed1, -1)
         # likelihood + # prior
         marginal_terms_proposal += sum(model_trace.nodes[l]["log_prob"] for l in target_labels)
         marginal_terms_proposal += sum(model_trace.nodes[l]["log_prob"] for l in observation_labels)
@@ -1294,6 +1295,8 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
         marginal_terms = torch.cat([lexpand(marginal_terms_cross, 1, 1), marginal_terms_proposal], dim = 1)
         terms = -marginal_terms.logsumexp((0,1)) + math.log(M1*M2 + 1)
         if evaluation:
+            import pdb
+            pdb.set_trace()
             likelihood = sum(trace.nodes[l]["log_prob"] for l in observation_labels)
 
             ## ACE calculation
@@ -1843,3 +1846,16 @@ class EwmaLog(object):
         self.ewma = ewma.detach()
         self.s = s.detach()
         return _ewma_log_fn(inputs, ewma)
+
+def log_normal_pdf(x, mean, sigma):
+    return - np.log(x) -np.log(sigma) - np.log(np.sqrt(2*np.pi)) - (np.log(x) - mean)**2/(2*sigma*sigma)
+
+def log_normal_pdf_(x):
+    mean = np.array([1,0.1,20])
+    sigma = np.array([0.2236,0.2236,0.2236])
+    intmed = 0
+    import pdb
+    pdb.set_trace()
+    for i in range(len(mean)):
+        intmed += - np.log(x[i]) -np.log(sigma[i]) - np.log(np.sqrt(2*np.pi)) - (np.log(x[i]) - mean[i])**2/(2*sigma[i]*sigma[i])
+    return intmed

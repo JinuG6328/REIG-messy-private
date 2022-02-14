@@ -180,36 +180,6 @@ def sigmoid_location_model(loc_mean, loc_sd, multiplier, observation_sd, loc_lab
 
 # kl(p,q) = log s_2/s_1  + (s_1^2 + (mu1-mu2)^2) / (2 s_2^2)  - 1 / 2 = eps
 
-# def pharmacokinetic_model(loc_mean, loc_sd, multiplier, observation_sd_prob, observation_sd_add, loc_label="loc", observation_label="y"):
-#     def model(design):
-#         batch_shape = design.shape[:-2]
-#         with ExitStack() as stack:
-#             batch_shape_ = batch_shape[1:]
-
-#             for plate in iter_plates_to_shape(batch_shape_):
-#                 stack.enter_context(plate)
-
-#             loc_shape = batch_shape_ + (design.shape[-1],)
-#             ka, ke, V = pyro.sample(loc_label, dist.Normal(loc_mean.expand(loc_shape),
-#                                                      loc_sd.expand(loc_shape)).to_event(1))
-            
-#             D = 400.
-
-#             # mean = rvv(design, multiplier) - loc
-
-#             # if nonuniform_noise:
-#             #     sd = observation_sd * torch.sqrt(1. + torch.abs(rvv(design, multiplier)))
-#             # else:
-#             #     sd = observation_sd
-        
-#             emission_dist = dist.CensoredSigmoidNormal(mean, sd, 1 - epsilon, epsilon, validate_args=False).to_event(1)
-#             y = pyro.sample(observation_label, emission_dist)
-#             return y
-
-#     model.w_sizes = {loc_label: 1}
-#     model.observation_label = observation_label
-#     return model
-
 def sigmoid_model_gamma(coef1_mean, coef1_sd, coef2_mean, coef2_sd, observation_sd,
                         sigmoid_alpha, sigmoid_beta, sigmoid_design,
                         coef1_label="w1", coef2_label="w2", observation_label="y",
@@ -430,8 +400,8 @@ def bayesian_linear_model(design, w_means={}, w_sqrtlambdas={}, re_group_sizes={
         # import pdb
         # pdb.set_trace()
         # Run the regressor forward conditioned on inputs
-        import pdb
-        pdb.set_trace()
+        # import pdb
+        # pdb.set_trace()
         prediction_mean = rmv(design, w)
         if response == "normal":
             # y is an n-vector: hence use .to_event(1)
@@ -559,8 +529,8 @@ def bayesian_linear_model_pk(design, w_means={}, w_sqrtlambdas={}, re_group_size
             w.append(pyro.sample(name, w_prior))
 
         w = broadcast_cat(w)
-        index = w[...,0] > w[...,1]
-        w[index==False] = torch.index_select(w[index==False],1,torch.LongTensor([1,0,2]))
+        # index = w[...,0] > w[...,1]
+        # w[index==False] = torch.index_select(w[index==False],1,torch.LongTensor([1,0,2]))
         # import pdb
         # pdb.set_trace()
         new_size = torch.ones(len(w.shape))
@@ -572,7 +542,6 @@ def bayesian_linear_model_pk(design, w_means={}, w_sqrtlambdas={}, re_group_size
 
         ka, ke, V = w[...,0], w[...,1], w[...,2]
         design_ = design.squeeze(-1)
-
         ysi = (D / V) * (ka / (ka - ke)) * (torch.exp(-ke*design_) - torch.exp(-ka*design_))
         ysi = ysi.unsqueeze(-1)
         obs_sd = torch.sqrt(ysi**2*obs_sd_mult**2 + obs_sd_add**2)
@@ -587,7 +556,11 @@ def bayesian_linear_model_pk(design, w_means={}, w_sqrtlambdas={}, re_group_size
         # y is an n-vector: hence use .to_event(1)
         # import pdb
         # pdb.set_trace()
-        return pyro.sample(response_label, dist.Normal(ysi, obs_sd).to_event(1))
+        try:
+            return pyro.sample(response_label, dist.Normal(ysi, obs_sd).to_event(1))
+        except:
+            import pdb
+            pdb.set_trace()
         # return asdf
 
 # TODO replace this guide with one allowing correlation between
