@@ -30,6 +30,8 @@ from pyro.distributions.von_mises import VonMises
 from pyro.distributions.von_mises_3d import VonMises3D
 from pyro.distributions.zero_inflated_poisson import ZeroInflatedPoisson
 
+from pyro.distributions.log_normal_ import LogNormal_
+
 from . import constraints, kl, transforms
 
 
@@ -54,6 +56,7 @@ __all__ = [
     "InverseGamma",
     "LKJCorrCholesky",
     "LogNormal",
+    "LogNormal_",
     "MaskedMixture",
     "MixtureOfDiagNormals",
     "MixtureOfDiagNormalsSharedCovariance",

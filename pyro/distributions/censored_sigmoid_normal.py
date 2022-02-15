@@ -7,6 +7,7 @@ from pyro.distributions.torch_distribution import TorchDistribution
 from pyro.util import is_bad
 
 import matplotlib.pyplot as plt
+import math
 
 class CensoredSigmoidNormal(TorchDistribution):
 
@@ -43,14 +44,14 @@ class CensoredSigmoidNormal(TorchDistribution):
     def sample(self, sample_shape=torch.Size()):
         with torch.no_grad():
             x = self.base_dist.sample(sample_shape)
-            x[x > self.upper_lim] = self.upper_lim
-            x[x < self.lower_lim] = self.lower_lim
+            # x[x > self.upper_lim] = self.upper_lim
+            # x[x < self.lower_lim] = self.lower_lim
             return x
 
     def rsample(self, sample_shape=torch.Size()):
         x = self.base_dist.sample(sample_shape)
-        x[x > self.upper_lim] = self.upper_lim
-        x[x < self.lower_lim] = self.lower_lim
+        # x[x > self.upper_lim] = self.upper_lim
+        # x[x < self.lower_lim] = self.lower_lim
         return x
 
     def log_prob(self, value):
@@ -73,6 +74,8 @@ class CensoredSigmoidNormal(TorchDistribution):
         crit = 1e-40
         upper_cdf = 1. - self.base_dist.cdf(self.upper_lim)
         lower_cdf = self.base_dist.cdf(self.lower_lim)
+        import pdb
+        pdb.set_trace()
         mask_upper = upper_cdf < crit
         mask_lower = lower_cdf < crit
         shape = self.base_dist.batch_shape

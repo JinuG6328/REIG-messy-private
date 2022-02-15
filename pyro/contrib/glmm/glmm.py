@@ -525,14 +525,12 @@ def bayesian_linear_model_pk(design, w_means={}, w_sqrtlambdas={}, re_group_size
         for name, w_sqrtlambda in w_sqrtlambdas.items():
             w_mean = w_means[name]
             # Place a normal prior on the regression coefficient
-            w_prior = dist.LogNormal(w_mean, obs_sd / w_sqrtlambda).to_event(1)
+            w_prior = dist.LogNormal_(w_mean, obs_sd / w_sqrtlambda).to_event(1)
             w.append(pyro.sample(name, w_prior))
+        
 
         w = broadcast_cat(w)
-        # index = w[...,0] > w[...,1]
-        # w[index==False] = torch.index_select(w[index==False],1,torch.LongTensor([1,0,2]))
-        # import pdb
-        # pdb.set_trace()
+
         new_size = torch.ones(len(w.shape))
         new_size[0] = batch_shape[0]
         new_size = tuple(new_size.int().tolist())
@@ -544,6 +542,8 @@ def bayesian_linear_model_pk(design, w_means={}, w_sqrtlambdas={}, re_group_size
         design_ = design.squeeze(-1)
         ysi = (D / V) * (ka / (ka - ke)) * (torch.exp(-ke*design_) - torch.exp(-ka*design_))
         ysi = ysi.unsqueeze(-1)
+        # import pdb
+        # pdb.set_trace()
         obs_sd = torch.sqrt(ysi**2*obs_sd_mult**2 + obs_sd_add**2)
         # import pdb
         # pdb.set_trace()
@@ -561,6 +561,7 @@ def bayesian_linear_model_pk(design, w_means={}, w_sqrtlambdas={}, re_group_size
         except:
             import pdb
             pdb.set_trace()
+
         # return asdf
 
 # TODO replace this guide with one allowing correlation between

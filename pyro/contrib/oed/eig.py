@@ -1248,8 +1248,8 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
         y_dict = {l: lexpand(trace.nodes[l]["value"], M1, M2) for l in observation_labels}
         y_dict_unexp = {l: trace.nodes[l]["value"] for l in observation_labels}
         theta_dict = {l: trace.nodes[l]["value"] for l in target_labels}
-        # import pdb
-        # pdb.set_trace()
+        import pdb
+        pdb.set_trace()
         trace.compute_log_prob()
         # prior + likelihood
         marginal_terms_cross = sum(trace.nodes[l]["log_prob"] for l in observation_labels)
@@ -1260,8 +1260,8 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
         reguide_trace = poutine.trace(pyro.condition(guide, data=theta_dict)).get_trace(
             y_dict_unexp, expanded_design, observation_labels, target_labels
         )
-        # import pdb
-        # pdb.set_trace()
+        import pdb
+        pdb.set_trace()
         reguide_trace.compute_log_prob()
         intmed = sum(reguide_trace.nodes[l]["log_prob"] for l in target_labels)
         marginal_terms_cross -= torch.sum(intmed,-1)
@@ -1506,15 +1506,20 @@ def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
         #     y_dict_unexp, reexpanded_design, observation_labels, target_labels)
         theta_y_dict = {l: guide_trace.nodes[l]["value"] for l in target_labels}
         theta_y_dict.update(y_dict)
+        # import pdb
+        # pdb.set_trace()
         guide_trace.compute_log_prob()
 
         # Re-run that through the model to compute the joint
         modelp = pyro.condition(model, data=theta_y_dict)
         model_trace = poutine.trace(modelp).get_trace(reexpanded_design)
+        # import pdb
+        # pdb.set_trace()
         model_trace.compute_log_prob()
-
         # posterior, prior, likelihood
-        terms = -sum(guide_trace.nodes[l]["log_prob"] for l in target_labels)
+        intmed = -sum(guide_trace.nodes[l]["log_prob"] for l in target_labels)
+        intmed = torch.sum(intmed,-1)
+        terms = - intmed
         terms += sum(model_trace.nodes[l]["log_prob"] for l in target_labels)
         terms += sum(model_trace.nodes[l]["log_prob"] for l in observation_labels)
         # likelihood_int = sum(model_trace.nodes[l]["log_prob"] for l in observation_labels)
@@ -1523,6 +1528,8 @@ def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
 
         # At eval time, add p(y | theta, d) terms
         if evaluation:
+            import pdb
+            pdb.set_trace()
             trace.compute_log_prob()
             terms += sum(trace.nodes[l]["log_prob"] for l in observation_labels)
             

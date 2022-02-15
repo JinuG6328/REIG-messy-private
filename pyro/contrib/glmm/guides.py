@@ -162,10 +162,10 @@ class LinearModelPosteriorGuide_pk(nn.Module):
         # To avoid this- combine labels
         if not isinstance(d, (tuple, list, torch.Tensor)):
             d = (d,)
-        self.regressor = nn.ParameterDict({l: nn.Parameter(
-                regressor_init * torch.ones(*(d + (p, sum(y_sizes.values()))))) for l, p in w_sizes.items()})
         # import pdb
         # pdb.set_trace()
+        self.regressor = nn.ParameterDict({l: nn.Parameter(
+                regressor_init * torch.ones(*(d + (p, sum(y_sizes.values()))))) for l, p in w_sizes.items()})
         self.scale = nn.ParameterDict({l: nn.Parameter(
                 scale_tril_init * torch.ones(*(d + (p, )))) for l, p in w_sizes.items()})
         # self.scale = nn.ParameterDict({l: nn.Parameter(
@@ -204,7 +204,8 @@ class LinearModelPosteriorGuide_pk(nn.Module):
             # w_dist = dist.MultivariateNormal(mu[l], scale_tril=scale[l])
             # import pdb
             # pdb.set_trace()
-            w_dist = dist.LogNormal(mu[l], scale=scale[l])
+            w_dist = dist.LogNormal_(loc = mu[l], scale=scale[l])
+            # w_dist = dist.LogNormal(mu[l], scale=scale[l])
             pyro.sample(l, w_dist)
 
 class LinearModelLaplaceGuide(nn.Module):

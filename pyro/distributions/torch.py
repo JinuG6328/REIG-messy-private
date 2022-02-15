@@ -57,13 +57,17 @@ class LogNormal(torch.distributions.LogNormal, TorchDistributionMixin):
             x[x < self.lower_lim] = self.lower_lim
             return x
 
-    # def rsample(self, sample_shape=torch.Size()):
-    #     # import pdb
-    #     # pdb.set_trace()
-    #     x = self.base_dist.sample(sample_shape)
-    #     x[x > self.upper_lim] = self.upper_lim
-    #     x[x < self.lower_lim] = self.lower_lim
-    #     return x
+    def rsample(self, sample_shape=torch.Size()):
+        check = torch.empty(self.loc.shape, dtype = torch.float).log_normal_(self.loc, self.scale).reshape(-1,1) 
+        import pdb
+        pdb.set_trace()
+        return check
+        # import pdb
+        # pdb.set_trace()
+        x = self.base_dist.sample(sample_shape)
+        x[x > self.upper_lim] = self.upper_lim
+        x[x < self.lower_lim] = self.lower_lim
+        return x
 
     def cdf(self, value):
         import pdb
