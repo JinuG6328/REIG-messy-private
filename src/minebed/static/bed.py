@@ -550,8 +550,7 @@ class GradientBasedBED(BED):
                 # get batch samples
                 xs, ys, ygrads = self._get_batch(
                     self.prior, y_full, ygrads_full)
-                # import pdb
-                # pdb.set_trace()
+
                 # compute loss
                 loss = self.loss_function(xs, ys, self.model, self.device)
 
@@ -634,6 +633,18 @@ class GradientBasedBED(BED):
 
             # simulate data in full
             y_full, ygrads_full = self.simulator(d, self.prior, self.device)
+            # import matplotlib.pyplot as plt
+            # fig, ax = plt.subplots(2, 2)
+            # ax[0,0].hist(self.prior[...,0].detach().flatten().numpy(), bins=300)
+            # ax[0,0].title.set_text('mine_ka_%d m = %.3f' %(d, np.mean(self.prior[...,0].detach().flatten().numpy())))
+            # ax[0,1].hist(self.prior[...,1].detach().flatten().numpy(), bins=300)
+            # ax[0,1].title.set_text('mine_ke_%d m = %.3f' %(d, np.mean(self.prior[...,1].detach().flatten().numpy())))
+            # ax[1,0].hist(self.prior[...,2].detach().flatten().numpy(), bins=300)
+            # ax[1,0].title.set_text('mine_V_%d m = %.3f' %(d, np.mean(self.prior[...,2].detach().flatten().numpy())))
+            # ax[1,1].hist(y_full.detach().flatten().numpy(), bins=300)
+            # ax[1,1].title.set_text('mine_Y_%d m = %.3f s = %.3f' %(d, np.mean(y_full.detach().flatten().numpy()), np.std(y_full.detach().flatten().numpy())))
+            # fig.savefig('mine_%d.png' %(d))
+            # plt.close(fig)
 
             for b in range(int(self.data_size / self.batch_size)):
 

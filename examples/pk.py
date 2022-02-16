@@ -63,8 +63,6 @@ def simulator_pharma(d, prior, device):
         ysi_grad = (D / V) * (ka / (ka - ke)) * (ka*torch.exp(-ka*di) - ke*torch.exp(-ke*di)) * (1 + eps_1)
         ys_grad.append(ysi_grad)
     
-    # import pdb
-    # pdb.set_trace()
     # ys = np.array(ys).T[0]
     ys = torch.cat(ys, 1)
     ys_grad = torch.cat(ys_grad,1)
@@ -117,7 +115,7 @@ if __name__ == "__main__":
     SEED = 123459
     #DIM = 10
     DATASIZE = 50000
-    N_EPOCHS = 50000 #500 #1000
+    N_EPOCHS = 1 #500 #1000
     # N_STEPS = 50000
     BATCHSIZE = DATASIZE #data_size #1000
     RESET=False
