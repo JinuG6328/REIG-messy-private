@@ -140,7 +140,7 @@ class LinearModelPosteriorGuide(nn.Module):
             pyro.sample(l, w_dist)
 
 class LinearModelPosteriorGuide_pk(nn.Module):
-    def __init__(self, d, w_sizes, y_sizes, regressor_init=0., scale_tril_init=0.05, use_softplus=True, **kwargs):
+    def __init__(self, d, w_sizes, y_sizes, regressor_init=0., scale_tril_init=0.05, use_softplus=False, **kwargs):
         """
         Guide for linear models. No amortisation happens over designs.
         Amortisation over data is taken care of by analytic formulae for

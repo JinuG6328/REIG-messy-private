@@ -13,6 +13,7 @@ from pyro.contrib.util import rmv, rvv, iter_plates_to_shape, rexpand
 
 import math
 
+import matplotlib.pyplot as plt
 # TODO read from torch float spec
 epsilon = torch.tensor(2**-24)
 
@@ -506,6 +507,8 @@ def bayesian_linear_model_pk(design, w_means={}, w_sqrtlambdas={}, re_group_size
     batch_shape = design.shape[:-1]
     # obs_sd_org = obs_sd    
     D = 400.
+    import pdb
+    pdb.set_trace()
     obs_sd = torch.tensor([1]).float()
     with ExitStack() as stack:
         batch_shape_ = batch_shape[1:]
@@ -544,7 +547,7 @@ def bayesian_linear_model_pk(design, w_means={}, w_sqrtlambdas={}, re_group_size
         ysi = ysi.unsqueeze(-1)
         # import pdb
         # pdb.set_trace()
-        obs_sd = torch.sqrt(ysi**2*obs_sd_mult**2 + obs_sd_add**2)
+        obs_sd = torch.sqrt(ysi.detach()**2*obs_sd_mult**2 + obs_sd_add**2)
         # import pdb
         # pdb.set_trace()
         # obs_sd = obs_sd.repeat(new_size)
@@ -554,15 +557,26 @@ def bayesian_linear_model_pk(design, w_means={}, w_sqrtlambdas={}, re_group_size
         # Run the regressor forward conditioned on inputs
         # prediction_mean = ysi
         # y is an n-vector: hence use .to_event(1)
-        # import pdb
-        # pdb.set_trace()
+
         try:
             return pyro.sample(response_label, dist.Normal(ysi, obs_sd).to_event(1))
         except:
             import pdb
             pdb.set_trace()
 
-        # return asdf
+        # for i in range(ysi.shape[-2]):
+        #     # plt.figure()
+        #     fig, ax = plt.subplots(2, 2)
+        #     ax[0,0].hist(ka[...,i].detach().flatten().numpy(), bins=300)
+        #     ax[0,0].title.set_text('pyro_ka_%d m = %.3f' %(i+1, np.mean(ka[...,i].detach().flatten().numpy())))
+        #     ax[0,1].hist(ke[...,i].detach().flatten().numpy(), bins=300)
+        #     ax[0,1].title.set_text('pyro_ke_%d m = %.3f' %(i+1, np.mean(ke[...,i].detach().flatten().numpy())))
+        #     ax[1,0].hist(V[...,i].detach().flatten().numpy(), bins=300)
+        #     ax[1,0].title.set_text('pyro_V_%d m = %.3f' %(i+1, np.mean(V[...,i].detach().flatten().numpy())))
+        #     ax[1,1].hist(asdf[...,i,0].detach().flatten().numpy(), bins=300)
+        #     ax[1,1].title.set_text('pyro_Y_%d m = %.3f s = %.3f' %(i+1, np.mean(asdf[...,i,0].detach().flatten().numpy()), np.std(asdf[...,i,0].detach().flatten().numpy())))
+        #     fig.savefig('pyro_%d.png' %(i+1))
+        #     plt.close(fig)
 
 # TODO replace this guide with one allowing correlation between
 # regression coefficients (necessary!)

@@ -98,7 +98,7 @@ extrap_design = torch.stack([-1.*torch.ones(20), torch.linspace(-5., 5., 20)], d
 
 
 # Pharamacokinetic designs
-pk_design = torch.linspace(0.5, 23.5, 24).unsqueeze(-1)
+pk_design = torch.linspace(1, 24, 24).unsqueeze(-1)
 
 ########################################################################################
 # Aux
@@ -227,7 +227,7 @@ CASES = [
         "y",
         "w",
         [   
-            # (nmc, {"N1": 1, "N2" : 30000, "M": 1000}),     
+            (nmc, {"N1": 1, "N2" : 50000, "M": 300}),     
             # (ace,
             #  {"num_samples": [1, 10, 1, 2], "num_steps": 1400, "final_num_samples": [10, 100, 1, 1000],
             #   "guide": (LinearModelPosteriorGuide, {"regressor_init": 3.,
@@ -236,12 +236,14 @@ CASES = [
             # (ace,
             #  {"num_samples": [1, 10, 1, 2], "num_steps": 1400, "final_num_samples": [10, 100, 1, 1000],
             #   "guide": (LinearModelPosteriorGuide_pk, {"regressor_init": 3.,
-            #                                         "scale_tril_init": 0.05}),
+            #                                         "scale_tril_init": 0.05
+            #                                         ,"use_softplus":False}),
             #   "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),    
             (vnmc,
              {"num_samples": [1, 10, 1, 2], "num_steps": 1400, "final_num_samples": [20, 100, 1, 30],
               "guide": (LinearModelPosteriorGuide_pk, {"regressor_init": 1,
-                                                    "scale_tril_init": 0.2236}),
+                                                    "scale_tril_init": 0.2236
+                                                    ,"use_softplus":False}),
               "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),
             # (vnmc,
             #  {"num_samples": [1, 10, 1, 2], "num_steps": 1400, "final_num_samples": [20, 100, 1, 30],

@@ -255,6 +255,8 @@ def nmc_eig(model, design, observation_labels, target_labels=None,
     # trace = poutine.trace(model).get_trace(expanded_design)
     expanded_design = lexpand(design, N1, N2) # N1 copies of the likelihood
     trace = poutine.trace(model).get_trace(expanded_design)
+    import pdb
+    pdb.set_trace()
     trace.compute_log_prob()
     # trace = poutine.trace(model).get_trace(expanded_design2)
     # trace.compute_log_prob()
