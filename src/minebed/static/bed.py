@@ -504,6 +504,14 @@ class GradientBasedBED(BED):
         reig =  lower_bounds.rminef_loss(self.prior, y_full, self.model, self.device, y_size, eps)
         return reig
 
+    def get_sample(self, d):
+        d.to(self.device)
+
+        # simulate data in full
+        y_full, ygrads_full = self.simulator(d, self.prior, self.device)
+        reig =  lower_bounds.minef_loss_sample(self.prior, y_full, self.model, self.device)
+        return reig
+
     def train(self, d):
         """
         Uses SGD to train a neural network to find the optimal design. The loss

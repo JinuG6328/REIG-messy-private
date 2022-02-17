@@ -202,6 +202,10 @@ if __name__ == "__main__":
     reig_list_01 = []
     reig_list_001 = []
     reig_list_0001 = []
+    joint = []
+    marg = []
+    pr = []
+    y = []
     checking = []
     for i in d_list:
         d = torch.tensor(i.reshape(-1,1), dtype=torch.float, device=device, requires_grad=False)
@@ -209,17 +213,38 @@ if __name__ == "__main__":
         # pdb.set_trace()
         d.to(device)
         bed_sgd.train_psi(d)
-        eig_list.append(bed_sgd.mutual[-1])
+        # import pdb    
+        # pdb.set_trace()
+        asdf = bed_sgd.get_sample(d)
+        pr.append(bed_sgd.prior.detach().unsqueeze(-1))
+        y.append(asdf[0].detach())
+        joint.append(asdf[1].detach())
+        marg.append(asdf[2].detach())
+        # eig_list.append(bed_sgd.mutual[-1])
         # # pdb.set_trace()
-        reig_list_01.append(bed_sgd.evaluate(d, y_size,eps=0.1))
-        reig_list_001.append(bed_sgd.evaluate(d, y_size,eps=0.01))
-        reig_list_0001.append(bed_sgd.evaluate(d, y_size,eps=0.001))
-        checking.append(bed_sgd.designs[:,0,0])
+        # reig_list_01.append(bed_sgd.evaluate(d, y_size,eps=0.1))
+        # reig_list_001.append(bed_sgd.evaluate(d, y_size,eps=0.01))
+        # reig_list_0001.append(bed_sgd.evaluate(d, y_size,eps=0.001))
+        # checking.append(bed_sgd.designs[:,0,0])
+    import pdb
+    pdb.set_trace()
+    joint= torch.cat(joint,-1).numpy()
+    marg = torch.cat(marg,-1).numpy()
+    pr = torch.cat(pr,-1).numpy()
+    y = torch.cat(y,-1).numpy()
+    import pdb
+    pdb.set_trace()
     np.save('eig_list.npy', eig_list)
     np.save('d_list.npy', d_list)
-    np.save('reig_list_01', reig_list_01)
-    np.save('reig_list_001',reig_list_001)
-    np.save('reig_list_0001', reig_list_0001)
+    np.save('joint', joint)
+    np.save('marg', marg)
+    np.save('pr', pr)
+    np.save('y', y)
+    import pdb
+    pdb.set_trace()
+    # np.save('reig_list_01', reig_list_01)
+    # np.save('reig_list_001',reig_list_001)
+    # np.save('reig_list_0001', reig_list_0001)
     np.save('checking', checking)
     # import pdb
     # pdb.set_trace()
