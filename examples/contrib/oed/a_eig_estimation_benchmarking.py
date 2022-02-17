@@ -227,7 +227,8 @@ CASES = [
         "y",
         "w",
         [   
-            (nmc, {"N1": 1, "N2" : 50000, "M": 300}),     
+            # (nmc, {"N1": 1, "N2" : 50000, "M": 1000}),    
+            (nmc, {"N1": 1, "N2" : 4000, "M": 700}),     
             # (ace,
             #  {"num_samples": [1, 10, 1, 2], "num_steps": 1400, "final_num_samples": [10, 100, 1, 1000],
             #   "guide": (LinearModelPosteriorGuide, {"regressor_init": 3.,

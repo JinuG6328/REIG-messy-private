@@ -17,6 +17,7 @@ import scipy as sc
 import numpy as np
 import matplotlib.pyplot as plt
 
+from scipy import stats
 __all__ = [
     "laplace_eig",
     "vi_eig",
@@ -192,6 +193,96 @@ def _vi_ape(model, design, observation_labels, target_labels, vi_parameters, is_
 
     return loss
 
+def nmc_eig_light(model, design, observation_labels, target_labels=None,
+            N1=10, N2 = 10, M=10, M_prime=None, independent_priors=False, N_seq=1, robust = False):
+    """
+    N2 = prior
+    N1 = likelihood
+    M = nested prior
+    """
+
+    """
+   Nested Monte Carlo estimate of the expected information
+    gain (EIG). The estimate is, when there are not any random effects,
+
+    .. math::
+
+        \\frac{1}{N}\\sum_{n=1}^N \\log p(y_n | \\theta_n, d) -
+        \\frac{1}{N}\\sum_{n=1}^N \\log \\left(\\frac{1}{M}\\sum_{m=1}^M p(y_n | \\theta_m, d)\\right)
+
+    The estimate is, in the presence of random effects,
+
+    .. math::
+
+        \\frac{1}{N}\\sum_{n=1}^N  \\log \\left(\\frac{1}{M'}\\sum_{m=1}^{M'}
+        p(y_n | \\theta_n, \\widetilde{\\theta}_{nm}, d)\\right)-
+        \\frac{1}{N}\\sum_{n=1}^N \\log \\left(\\frac{1}{M}\\sum_{m=1}^{M}
+        p(y_n | \\theta_m, \\widetilde{\\theta}_{m}, d)\\right)
+
+    The latter form is used when `M_prime != None`.
+
+    :param function model: A pyro model accepting `design` as only argument.
+    :param torch.Tensor design: Tensor representation of design
+    :param list observation_labels: A subset of the sample sites
+        present in `model`. These sites are regarded as future observations
+        and other sites are regarded as latent variables over which a
+        posterior is to be inferred.
+    :param list target_labels: A subset of the sample sites over which the posterior
+        entropy is to be measured.
+    :param int N: Number of outer expectation samples.
+    :param int M: Number of inner expectation samples for `p(y|d)`.
+    :param int M_prime: Number of samples for `p(y | theta, d)` if required.
+    :param bool independent_priors: Only used when `M_prime` is not `None`. Indicates whether the prior distributions
+        for the target variables and the nuisance variables are independent. In this case, it is not necessary to
+        sample the targets conditional on the nuisance variables.
+    :return: EIG estimate
+    :rtype: `torch.Tensor`
+    """
+
+    # import pdb
+    # pdb.set_trace()
+    result = []
+    D=400
+    for i in range(24):
+        design_check = design[0,i]
+        print(design_check)
+        expanded_design = lexpand(design_check, N1, N2) # N1 copies of the likelihood
+        trace = poutine.trace(model).get_trace(expanded_design)
+        trace.compute_log_prob()
+        conditional_lp = sum(trace.nodes[l]["log_prob"] for l in observation_labels)
+        y_dict = {l: lexpand(trace.nodes[l]["value"], 1, M) for l in observation_labels}    
+
+        conditional_model = pyro.condition(model, data=y_dict)
+        reexpanded_design = lexpand(design_check, 1, M, N1, N2)  # sample M theta
+        retrace = poutine.trace(conditional_model).get_trace(reexpanded_design)
+        retrace.compute_log_prob()
+        
+        # design_ = reexpanded_design.squeeze(-1)
+        # ka, ke, V = retrace.nodes['w']['value'][...,0], retrace.nodes['w']['value'][...,1], retrace.nodes['w']['value'][...,2]
+        # ysi = (D / V) * (ka / (ka - ke)) * (torch.exp(-ke*design_check) - torch.exp(-ka*design_check))
+        # sd = torch.sqrt(ysi**2*0.01**2 + 0.1**2)
+        # checking = torch.distributions.Normal(ysi,sd)
+        # checking1 = checking.log_prob(retrace.nodes['y']['value'].squeeze(-1))
+        # marginal_lp = checking1.logsumexp((0,1)) - math.log(M)
+        
+        marginal_lp = sum(retrace.nodes[l]["log_prob"] for l in observation_labels).logsumexp((0,1)) \
+        - math.log(M)
+
+        intmed = conditional_lp - marginal_lp
+        result.append(intmed.unsqueeze(-1))
+    
+
+    import pdb
+    pdb.set_trace()
+    checking = torch.cat(result, dim =-1)
+    result_final = torch.mean(checking, (0,1))
+    plt.plot(result_final)
+    plt.show()
+    # checking = torch.distributions.Normal(ysi,sd)
+    # checking1 = checking.log_prob(retrace.nodes['y']['value'])
+    import pdb
+    pdb.set_trace()
+
 def nmc_eig(model, design, observation_labels, target_labels=None,
             N1=10, N2 = 10, M=10, M_prime=None, independent_priors=False, N_seq=1, robust = False):
     """
@@ -255,12 +346,23 @@ def nmc_eig(model, design, observation_labels, target_labels=None,
     # trace = poutine.trace(model).get_trace(expanded_design)
     expanded_design = lexpand(design, N1, N2) # N1 copies of the likelihood
     trace = poutine.trace(model).get_trace(expanded_design)
-    import pdb
-    pdb.set_trace()
     trace.compute_log_prob()
     # trace = poutine.trace(model).get_trace(expanded_design2)
     # trace.compute_log_prob()
-
+    # import pdb
+    # pdb.set_trace()
+    # D = 400.
+    # design_ = expanded_design.squeeze(-1)
+    # ka, ke, V = trace.nodes['w']['value'][...,0], trace.nodes['w']['value'][...,1], trace.nodes['w']['value'][...,2]
+    # ysi = (D / V) * (ka / (ka - ke)) * (torch.exp(-ke*design_) - torch.exp(-ka*design_))
+    # sd = torch.sqrt(ysi**2*0.01**2 + 0.1**2)
+    # for i in range(24):
+    #     checking = torch.distributions.Normal(ysi[...,i],sd[...,i])
+    #     checking1 = checking.log_prob(trace.nodes['y']['value'][...,i,0])
+    #     print(torch.norm(trace.nodes['y']['log_prob'][...,i] - checking1))
+    #     print(torch.max(trace.nodes['y']['log_prob'][...,i] - checking1))
+    # import pdb
+    # pdb.set_trace()
     if M_prime is not None:
         y_dict = {l: lexpand(trace.nodes[l]["value"], M_prime) for l in observation_labels}
         theta_dict = {l: lexpand(trace.nodes[l]["value"], M_prime) for l in target_labels}
@@ -284,26 +386,57 @@ def nmc_eig(model, design, observation_labels, target_labels=None,
         # This assumes that y are independent conditional on theta
         # Furthermore assume that there are no other variables besides theta
         conditional_lp = sum(trace.nodes[l]["log_prob"] for l in observation_labels)
+    # import pdb
+    # pdb.set_trace()
     
     y_dict = {l: lexpand(trace.nodes[l]["value"], 1, M) for l in observation_labels}
     # Resample M values of theta and compute conditional probabilities
     conditional_model = pyro.condition(model, data=y_dict)
     # Using (M, 1) instead of (M, N) - acceptable to re-use thetas between ys because
     # theta comes before y in graphical model
-    
-    reexpanded_design = lexpand(design, 1, M, 1, 1)  # sample M theta
+    reexpanded_design = lexpand(design, 1, M, N1, N2)  # sample M theta
     retrace = poutine.trace(conditional_model).get_trace(reexpanded_design)
     retrace.compute_log_prob()
+
+    design_ = reexpanded_design.squeeze(-1)
+    # import pdb
+    # pdb.set_trace()
+    D=400
+    ka, ke, V = retrace.nodes['w']['value'][...,0], retrace.nodes['w']['value'][...,1], retrace.nodes['w']['value'][...,2]
+    # plt.hist(ka[...,0].detach().flatten().numpy(),bins=300)
+    ysi = (D / V) * (ka / (ka - ke)) * (torch.exp(-ke*design_) - torch.exp(-ka*design_))
     
-    marginal_lp = sum(retrace.nodes[l]["log_prob"] for l in observation_labels).logsumexp((0,1)) \
-        - math.log(M)
+    sd = torch.sqrt(ysi**2*0.01**2 + 0.1**2)
+    asdf = []
+    for i in range(24):
+        checking = torch.distributions.Normal(ysi[...,i],sd[...,i])
+        checking1 = checking.log_prob(retrace.nodes['y']['value'][...,i,0])
+        asdf.append(checking1.unsqueeze(-1))
+        print(torch.norm(retrace.nodes['y']['log_prob'][...,i] - checking1))
+        print(torch.max(retrace.nodes['y']['log_prob'][...,i] - checking1))
+    
+    import pdb
+    pdb.set_trace()
+    checking_ = torch.cat(asdf, dim =-1)
+    # checking = torch.distributions.Normal(ysi,sd)
+    # checking1 = checking.log_prob(retrace.nodes['y']['value'])
+    import pdb
+    pdb.set_trace()
+    
+    marginal_lp = checking_.logsumexp((0,1)) - math.log(M)
+    # marginal_lp = sum(retrace.nodes[l]["log_prob"] for l in observation_labels).logsumexp((0,1)) \
+    #     - math.log(M)
 
     terms = conditional_lp - marginal_lp
+
     terms1 = terms.detach()
     nonnan = (~torch.isnan(terms)).sum((0,1)).type_as(terms)
     terms[torch.isnan(terms)] = 0.
     original_result = terms.sum((0,1))/nonnan
-
+    plt.plot(original_result[0])
+    plt.show()
+    import pdb
+    pdb.set_trace()
     nonnan1 = (~torch.isnan(terms1)).sum((0)).type_as(terms1)
     mean_y = torch.squeeze(terms1.sum(0)/nonnan1)
 
@@ -1855,6 +1988,9 @@ class EwmaLog(object):
         self.ewma = ewma.detach()
         self.s = s.detach()
         return _ewma_log_fn(inputs, ewma)
+
+def normal_pdf(x, mean, sigma):
+    return 1./sigma/np.sqrt(2*np.pi)
 
 def log_normal_pdf(x, mean, sigma):
     return - np.log(x) -np.log(sigma) - np.log(np.sqrt(2*np.pi)) - (np.log(x) - mean)**2/(2*sigma*sigma)

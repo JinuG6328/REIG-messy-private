@@ -8,6 +8,8 @@ from pyro.util import is_bad
 
 import matplotlib.pyplot as plt
 import math
+from scipy import stats
+import numpy as np
 
 class LogNormal_(TorchDistribution):
     
@@ -16,11 +18,11 @@ class LogNormal_(TorchDistribution):
     has_rsample = True
 
     def __init__(self, loc, scale, validate_args=None):
-        normal = Normal(loc, scale, validate_args=validate_args)
+        self.normal = Normal(loc, scale, validate_args=validate_args)
         self.loc = loc
         self.scale = scale
         self.transform = ExpTransform()
-        self.base_dist = TransformedDistribution(normal, [self.transform])
+        self.base_dist = TransformedDistribution(self.normal, [self.transform])
         # Log-prob only computed correctly for univariate base distribution
         assert self.base_dist.event_dim == 0 or self.base_dist.event_dim == 1 and self.base_dist.event_shape[0] == 1
         super(LogNormal_, self).__init__(self.base_dist.batch_shape, self.base_dist.event_shape,
@@ -37,6 +39,9 @@ class LogNormal_(TorchDistribution):
         # new.lower_lim = self.lower_lim
         new.transform = self.transform
         new.base_dist = self.base_dist.expand(batch_shape)
+        new.loc = self.loc
+        new.scale = self.scale
+        new.normal = self.normal
         super(LogNormal_, new).__init__(batch_shape, validate_args=False)
         new._validate_args = self._validate_args
         return new
@@ -56,6 +61,8 @@ class LogNormal_(TorchDistribution):
             return x
 
     def rsample(self, sample_shape=torch.Size()):
+        # import pdb
+        # pdb.set_trace()
         x = self.base_dist.sample(sample_shape)
         # x[x > self.upper_lim] = self.upper_lim
         # x[x < self.lower_lim] = self.lower_lim
@@ -76,15 +83,23 @@ class LogNormal_(TorchDistribution):
         """
         # import pdb
         # pdb.set_trace()
-        log_prob = self.base_dist.log_prob(value)
+        # rv1 = stats.norm(loc = np.log(1), scale = np.sqrt(0.05))
+        # rv2 = stats.norm(loc = np.log(0.1), scale = np.sqrt(0.05))
+        # rv3 = stats.norm(loc = np.log(20), scale = np.sqrt(0.05))    
+        # value1 = torch.log(value)
+        # p1_lp = rv1.logpdf(value1[...,0])
+        # p2_lp = rv2.logpdf(value1[...,1])
+        # p3_lp = rv3.logpdf(value1[...,2])
+
+        # log_prob1 = p1_lp + p2_lp + p3_lp
+
+        log_prob = self.normal.log_prob(torch.log(value))
 
         # crit = 1e-40
         # log_prob[torch.isclose(value, self.upper_lim,rtol=1e-6)] = 
         # log_prob[value > self.upper_lim] = float('-inf')
         # log_prob[torch.isclose(value, self.lower_lim,rtol=1e-6)] = lower_cdf.expand_as(log_prob)[torch.isclose(value, self.lower_lim,rtol=1e-6)]
         # log_prob[value < self.lower_lim] = float('-inf')
-        # import pdb
-        # pdb.set_trace()
         # To compute the log cdf, we use log(cdf), except where it would give -inf
         # In those cases we use an asymptotic formula log_prob(value) - value.abs().log(
         return log_prob

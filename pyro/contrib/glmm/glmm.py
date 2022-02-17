@@ -507,8 +507,8 @@ def bayesian_linear_model_pk(design, w_means={}, w_sqrtlambdas={}, re_group_size
     batch_shape = design.shape[:-1]
     # obs_sd_org = obs_sd    
     D = 400.
-    import pdb
-    pdb.set_trace()
+    # import pdb
+    # pdb.set_trace()
     obs_sd = torch.tensor([1]).float()
     with ExitStack() as stack:
         batch_shape_ = batch_shape[1:]
