@@ -351,18 +351,18 @@ def nmc_eig(model, design, observation_labels, target_labels=None,
     # trace.compute_log_prob()
     # import pdb
     # pdb.set_trace()
-    # D = 400.
-    # design_ = expanded_design.squeeze(-1)
-    # ka, ke, V = trace.nodes['w']['value'][...,0], trace.nodes['w']['value'][...,1], trace.nodes['w']['value'][...,2]
-    # ysi = (D / V) * (ka / (ka - ke)) * (torch.exp(-ke*design_) - torch.exp(-ka*design_))
-    # sd = torch.sqrt(ysi**2*0.01**2 + 0.1**2)
-    # for i in range(24):
-    #     checking = torch.distributions.Normal(ysi[...,i],sd[...,i])
-    #     checking1 = checking.log_prob(trace.nodes['y']['value'][...,i,0])
-    #     print(torch.norm(trace.nodes['y']['log_prob'][...,i] - checking1))
-    #     print(torch.max(trace.nodes['y']['log_prob'][...,i] - checking1))
-    # import pdb
-    # pdb.set_trace()
+    D = 400.
+    design_ = expanded_design.squeeze(-1)
+    ka1, ke1, V1 = trace.nodes['w']['value'][...,0], trace.nodes['w']['value'][...,1], trace.nodes['w']['value'][...,2]
+    ysi = (D / V1) * (ka1 / (ka1 - ke1)) * (torch.exp(-ke1*design_) - torch.exp(-ka1*design_))
+    sd = torch.sqrt(ysi**2*0.01**2 + 0.1**2)
+    for i in range(24):
+        checking = torch.distributions.Normal(ysi[...,i],sd[...,i])
+        checking1 = checking.log_prob(trace.nodes['y']['value'][...,i,0])
+        print(torch.norm(trace.nodes['y']['log_prob'][...,i] - checking1))
+        print(torch.max(trace.nodes['y']['log_prob'][...,i] - checking1))
+    
+
     if M_prime is not None:
         y_dict = {l: lexpand(trace.nodes[l]["value"], M_prime) for l in observation_labels}
         theta_dict = {l: lexpand(trace.nodes[l]["value"], M_prime) for l in target_labels}
@@ -415,8 +415,8 @@ def nmc_eig(model, design, observation_labels, target_labels=None,
         print(torch.norm(retrace.nodes['y']['log_prob'][...,i] - checking1))
         print(torch.max(retrace.nodes['y']['log_prob'][...,i] - checking1))
     
-    import pdb
-    pdb.set_trace()
+    # import pdb
+    # pdb.set_trace()
     checking_ = torch.cat(asdf, dim =-1)
     # checking = torch.distributions.Normal(ysi,sd)
     # checking1 = checking.log_prob(retrace.nodes['y']['value'])
