@@ -115,7 +115,7 @@ if __name__ == "__main__":
     SEED = 123459
     #DIM = 10
     DATASIZE = 50000
-    N_EPOCHS = 1 #500 #1000
+    N_EPOCHS = 50000 #500 #1000
     # N_STEPS = 50000
     BATCHSIZE = DATASIZE #data_size #1000
     RESET=False
@@ -208,6 +208,7 @@ if __name__ == "__main__":
     y = []
     checking = []
     for i in d_list:
+        print(i)
         d = torch.tensor(i.reshape(-1,1), dtype=torch.float, device=device, requires_grad=False)
         # import pdb
         # pdb.set_trace()
@@ -226,26 +227,26 @@ if __name__ == "__main__":
         # reig_list_001.append(bed_sgd.evaluate(d, y_size,eps=0.01))
         # reig_list_0001.append(bed_sgd.evaluate(d, y_size,eps=0.001))
         # checking.append(bed_sgd.designs[:,0,0])
-    import pdb
-    pdb.set_trace()
+    #import pdb
+    #pdb.set_trace()
     joint= torch.cat(joint,-1).numpy()
     marg = torch.cat(marg,-1).numpy()
     pr = torch.cat(pr,-1).numpy()
     y = torch.cat(y,-1).numpy()
-    import pdb
-    pdb.set_trace()
+    #import pdb
+    #pdb.set_trace()
     np.save('eig_list.npy', eig_list)
     np.save('d_list.npy', d_list)
     np.save('joint', joint)
     np.save('marg', marg)
     np.save('pr', pr)
     np.save('y', y)
-    import pdb
-    pdb.set_trace()
+    #import pdb
+    #pdb.set_trace()
     # np.save('reig_list_01', reig_list_01)
     # np.save('reig_list_001',reig_list_001)
     # np.save('reig_list_0001', reig_list_0001)
-    np.save('checking', checking)
+    #np.save('checking', checking)
     # import pdb
     # pdb.set_trace()
     # plt.plot(d_list, eig_list, label = 'EIG')
@@ -260,14 +261,14 @@ if __name__ == "__main__":
     # print('Optimal Design:', bed_sgd.designs[-1])
     # schedule_step = 5000 #int(N_STEPS / 10)
     
-    plt.plot(d_list, eig_list, label = 'EIG')
-    plt.plot(d_list, reig_list_01, label = 'REIG_0.1')
-    plt.plot(d_list, reig_list_001, label = 'REIG_0.01')
-    plt.plot(d_list, reig_list_0001, label = 'REIG_0.001')
-    plt.xlabel('xi 0 to 24')
-    plt.ylabel('EIG vs REGI')
-    plt.legend(loc='best')
-    plt.savefig('eigvreig.png')
+    #plt.plot(d_list, eig_list, label = 'EIG')
+    #plt.plot(d_list, reig_list_01, label = 'REIG_0.1')
+    #plt.plot(d_list, reig_list_001, label = 'REIG_0.01')
+    #plt.plot(d_list, reig_list_0001, label = 'REIG_0.001')
+    #plt.xlabel('xi 0 to 24')
+    #plt.ylabel('EIG vs REGI')
+    #plt.legend(loc='best')
+    #plt.savefig('eigvreig.png')
 
     # plt.show()
     # plt.legend(loc='best')
