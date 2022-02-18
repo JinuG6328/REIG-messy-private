@@ -2,7 +2,7 @@ import torch
 from torch.distributions import constraints
 from torch.distributions.transforms import SigmoidTransform, ExpTransform
 
-from pyro.distributions.torch import Normal, TransformedDistribution, 
+from pyro.distributions.torch import MultivariateNormal, TransformedDistribution
 from pyro.distributions.torch_distribution import TorchDistribution
 from pyro.util import is_bad
 
@@ -12,40 +12,35 @@ import math
 class LogMultivariateNormal_(TorchDistribution):
     
     arg_constraints = {'loc': constraints.real_vector,
-                       'covariance_matrix': constraints.positive_definite,
-                       'precision_matrix': constraints.positive_definite,
+                       # 'covariance_matrix': constraints.positive_definite,
+                       # 'precision_matrix': constraints.positive_definite,
                        'scale_tril': constraints.lower_cholesky}
     support = constraints.real_vector
     has_rsample = True
 
 
     def __init__(self, loc, covariance_matrix=None, precision_matrix=None, scale_tril=None, validate_args=None):
+        # import pdb
+        # pdb.set_trace()
         self.transform = ExpTransform()
-        
-
-        event_shape = self.loc.shape[-1:]
-        super(LogMultivariateNormal_, self).__init__(batch_shape, event_shape, validate_args=validate_args)
-
-    def __init__(self, loc, scale, validate_args=None):
-        normal = Normal(loc, scale, validate_args=validate_args)
+        self.multvarnorm = MultivariateNormal(loc = loc, scale_tril = scale_tril)
         self.loc = loc
-        self.scale = scale
-        self.transform = ExpTransform()
-        self.base_dist = TransformedDistribution(normal, [self.transform])
-        # Log-prob only computed correctly for univariate base distribution
-        assert self.base_dist.event_dim == 0 or self.base_dist.event_dim == 1 and self.base_dist.event_shape[0] == 1
-        super(LogNormal_, self).__init__(self.base_dist.batch_shape, self.base_dist.event_shape,
+        self.scale_tril = scale_tril
+        self.base_dist = TransformedDistribution(self.multvarnorm, [self.transform])    
+        # import pdb
+        # pdb.set_trace()
+        # assert self.base_dist.event_dim == 0 or self.base_dist.event_shape[0] == 1
+        # assert self.base_dist.event_dim == 0 or self.base_dist.event_dim == 1 and self.base_dist.event_shape[0] == 1
+        super(LogMultivariateNormal_, self).__init__(self.base_dist.batch_shape, self.base_dist.event_shape,
                                                     validate_args=validate_args)
-        # self.upper_lim = upper_lim
-        # self.lower_lim = lower_lim
 
     def expand(self, batch_shape, _instance=None):
         # import pdb
         # pdb.set_trace()
         new = self._get_checked_instance(LogNormal_, _instance)
         batch_shape = torch.Size(batch_shape)
-        # new.upper_lim = self.upper_lim
-        # new.lower_lim = self.lower_lim
+        new.loc = self.loc
+        new.scale_tiril = self.scale_tril
         new.transform = self.transform
         new.base_dist = self.base_dist.expand(batch_shape)
         super(LogNormal_, new).__init__(batch_shape, validate_args=False)
@@ -60,6 +55,8 @@ class LogMultivariateNormal_(TorchDistribution):
         raise NotImplementedError
 
     def sample(self, sample_shape=torch.Size()):
+        import pdb
+        pdb.set_trace()
         with torch.no_grad():
             x = self.base_dist.sample(sample_shape)
             # x[x > self.upper_lim] = self.upper_lim
@@ -67,6 +64,8 @@ class LogMultivariateNormal_(TorchDistribution):
             return x
 
     def rsample(self, sample_shape=torch.Size()):
+        # import pdb
+        # pdb.set_trace()
         x = self.base_dist.sample(sample_shape)
         # x[x > self.upper_lim] = self.upper_lim
         # x[x < self.lower_lim] = self.lower_lim
@@ -89,6 +88,8 @@ class LogMultivariateNormal_(TorchDistribution):
         # pdb.set_trace()
         log_prob = self.base_dist.log_prob(value)
 
+        checking = MultivariateNormal(loc = self.loc, scale_tril = self.scale_tril)
+        log_prob1 = checking.log_prob(torch.log(value))
         # crit = 1e-40
         # log_prob[torch.isclose(value, self.upper_lim,rtol=1e-6)] = 
         # log_prob[value > self.upper_lim] = float('-inf')
@@ -98,7 +99,7 @@ class LogMultivariateNormal_(TorchDistribution):
         # pdb.set_trace()
         # To compute the log cdf, we use log(cdf), except where it would give -inf
         # In those cases we use an asymptotic formula log_prob(value) - value.abs().log(
-        return log_prob
+        return log_prob1
         # return torch.sum(log_prob,-1)
 
     def cdf(self, value):

@@ -18,6 +18,7 @@ import matplotlib.pyplot as plt
 epsilon = torch.tensor(2**-24)
 
 
+
 def known_covariance_linear_model(coef_means, coef_sds, observation_sd,
                                   coef_labels="w", observation_label="y"):
     # import pdb
@@ -505,10 +506,7 @@ def bayesian_linear_model_pk(design, w_means={}, w_sqrtlambdas={}, re_group_size
     # design is size batch x n x p
     # tau is size batch
     batch_shape = design.shape[:-1]
-    # obs_sd_org = obs_sd    
     D = 400.
-    # import pdb
-    # pdb.set_trace()
     obs_sd = torch.tensor([1]).float()
     with ExitStack() as stack:
         batch_shape_ = batch_shape[1:]
@@ -517,20 +515,16 @@ def bayesian_linear_model_pk(design, w_means={}, w_sqrtlambdas={}, re_group_size
             stack.enter_context(plate)
 
         obs_sd = obs_sd.expand(batch_shape_ + (1,))
-        # obs_sd = obs_sd.expand(batch_shape_)
 
         # Build the regression coefficient
         w = []
         # Allow different names for different coefficient groups
         # Process fixed effects
-        # import pdb
-        # pdb.set_trace()
         for name, w_sqrtlambda in w_sqrtlambdas.items():
             w_mean = w_means[name]
             # Place a normal prior on the regression coefficient
             w_prior = dist.LogNormal_(w_mean, obs_sd / w_sqrtlambda).to_event(1)
             w.append(pyro.sample(name, w_prior))
-        
 
         w = broadcast_cat(w)
 
@@ -540,43 +534,16 @@ def bayesian_linear_model_pk(design, w_means={}, w_sqrtlambdas={}, re_group_size
         w = w.repeat(new_size)
         w = w.reshape(batch_shape + w.shape[-1:])
 
-
         ka, ke, V = w[...,0], w[...,1], w[...,2]
         design_ = design.squeeze(-1)
         ysi = (D / V) * (ka / (ka - ke)) * (torch.exp(-ke*design_) - torch.exp(-ka*design_))
         ysi = ysi.unsqueeze(-1)
-        # import pdb
-        # pdb.set_trace()
         obs_sd = torch.sqrt(ysi.detach()**2*obs_sd_mult**2 + obs_sd_add**2)
-        # import pdb
-        # pdb.set_trace()
-        # obs_sd = obs_sd.repeat(new_size)
-        # obs_sd = obs_sd.reshape(batch_shape + obs_sd.shape[-1:])
-        # import pdb
-        # pdb.set_trace()
+
         # Run the regressor forward conditioned on inputs
-        # prediction_mean = ysi
         # y is an n-vector: hence use .to_event(1)
 
-        try:
-            return pyro.sample(response_label, dist.Normal(ysi, obs_sd).to_event(1))
-        except:
-            import pdb
-            pdb.set_trace()
-
-        # for i in range(ysi.shape[-2]):
-        #     # plt.figure()
-        #     fig, ax = plt.subplots(2, 2)
-        #     ax[0,0].hist(ka[...,i].detach().flatten().numpy(), bins=300)
-        #     ax[0,0].title.set_text('pyro_ka_%d m = %.3f' %(i+1, np.mean(ka[...,i].detach().flatten().numpy())))
-        #     ax[0,1].hist(ke[...,i].detach().flatten().numpy(), bins=300)
-        #     ax[0,1].title.set_text('pyro_ke_%d m = %.3f' %(i+1, np.mean(ke[...,i].detach().flatten().numpy())))
-        #     ax[1,0].hist(V[...,i].detach().flatten().numpy(), bins=300)
-        #     ax[1,0].title.set_text('pyro_V_%d m = %.3f' %(i+1, np.mean(V[...,i].detach().flatten().numpy())))
-        #     ax[1,1].hist(asdf[...,i,0].detach().flatten().numpy(), bins=300)
-        #     ax[1,1].title.set_text('pyro_Y_%d m = %.3f s = %.3f' %(i+1, np.mean(asdf[...,i,0].detach().flatten().numpy()), np.std(asdf[...,i,0].detach().flatten().numpy())))
-        #     fig.savefig('pyro_%d.png' %(i+1))
-        #     plt.close(fig)
+        return pyro.sample(response_label, dist.Normal(ysi, obs_sd).to_event(1))
 
 # TODO replace this guide with one allowing correlation between
 # regression coefficients (necessary!)
