@@ -165,29 +165,33 @@ class LinearModelPosteriorGuide_pk(nn.Module):
 
 
     def get_params(self, y_dict, design, target_labels):
-        import pdb
-        pdb.set_trace()
+        # import pdb
+        # pdb.set_trace()
         y = torch.cat(list(y_dict.values()), dim=-1)
         return self.linear_model_formula(y, design, target_labels)
 
     def linear_model_formula(self, y, design, target_labels):
-        import pdb
-        pdb.set_trace()
+        # import pdb
+        # pdb.set_trace()
 
         mu = {l: rmv(self.regressor[l], y) for l in target_labels}
-        scale_tril = {l: rtril(self.softplus(self.scale_tril['w'])) for l in target_labels}
+        scale_tril = {l: self.scale_tril['w'] for l in target_labels}
 
         return mu, scale_tril
 
     def forward(self, y_dict, design, observation_labels, target_labels):
 
         pyro.module("posterior_guide", self)
-        import pdb
-        pdb.set_trace()
+        # import pdb
+        # pdb.set_trace()
         # Returns two dicts from labels -> tensors
         mu, scale_tril = self.get_params(y_dict, design, target_labels)
         # import pdb
         # pdb.set_trace()
+        # with ExitStack() as stack:
+        #     for plate in iter_plates_to_shape(design.shape[:-1]):
+        #         stack.enter_context(plate)
+            
         for l in target_labels:
             # w_dist = dist.MultivariateNormal(mu[l], scale_tril=scale[l])
             # import pdb
@@ -200,7 +204,7 @@ class LinearModelPosteriorGuide_pk(nn.Module):
                 import pdb
                 pdb.set_trace()
 
-class LinearModelPosteriorGuide_pk2(nn.Module):
+class LinearModelPosteriorGuide_pk_1d(nn.Module):
     def __init__(self, d, w_sizes, y_sizes, regressor_init=0., scale_tril_init=0.05, use_softplus=False, **kwargs):
         """
         Guide for linear models. No amortisation happens over designs.
@@ -217,13 +221,15 @@ class LinearModelPosteriorGuide_pk2(nn.Module):
         """
         # import pdb
         # pdb.set_trace()
-        super(LinearModelPosteriorGuide_pk, self).__init__()
+        super(LinearModelPosteriorGuide_pk_1d, self).__init__()
         # Represent each parameter group as independent Gaussian
         # Making a weak mean-field assumption
         # To avoid this- combine labels
         if not isinstance(d, (tuple, list, torch.Tensor)):
             d = (d,)
         
+        # import pdb
+        # pdb.set_trace()
         self.regressor = nn.ParameterDict({l: nn.Parameter(
                 regressor_init * torch.ones(*(d + (p, sum(y_sizes.values()))))) for l, p in w_sizes.items()})
         self.scale = nn.ParameterDict({l: nn.Parameter(
@@ -233,27 +239,27 @@ class LinearModelPosteriorGuide_pk2(nn.Module):
 
 
     def get_params(self, y_dict, design, target_labels):
-        import pdb
-        pdb.set_trace()
+        # import pdb
+        # pdb.set_trace()
         y = torch.cat(list(y_dict.values()), dim=-1)
         return self.linear_model_formula(y, design, target_labels)
 
     def linear_model_formula(self, y, design, target_labels):
-        import pdb
-        pdb.set_trace()
+        # import pdb
+        # pdb.set_trace()
 
         mu = {l: rmv(self.regressor[l], y) for l in target_labels}
-        scale_tril = {l: rtril(self.softplus(self.scale_tril['w'])) for l in target_labels}
+        scale = {l: self.scale['w'] for l in target_labels}
 
-        return mu, scale_tril
+        return mu, scale
 
     def forward(self, y_dict, design, observation_labels, target_labels):
 
         pyro.module("posterior_guide", self)
-        import pdb
-        pdb.set_trace()
+        # import pdb
+        # pdb.set_trace()
         # Returns two dicts from labels -> tensors
-        mu, scale_tril = self.get_params(y_dict, design, target_labels)
+        mu, scale = self.get_params(y_dict, design, target_labels)
         # import pdb
         # pdb.set_trace()
         for l in target_labels:
@@ -261,7 +267,7 @@ class LinearModelPosteriorGuide_pk2(nn.Module):
             # import pdb
             # pdb.set_trace()
             try:
-                w_dist = dist.LogMultivariateNormal_(loc = mu[l], scale_tril=scale_tril[l])
+                w_dist = dist.LogNormal_2(loc = mu[l], scale=scale[l])
                 pyro.sample(l, w_dist)
             except:
                 # with torch.no_grad():

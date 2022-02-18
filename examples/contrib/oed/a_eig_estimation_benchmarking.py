@@ -28,7 +28,7 @@ from pyro.contrib.glmm.guides import (
     LinearModelPosteriorGuide, NormalInverseGammaPosteriorGuide, SigmoidPosteriorGuide, LogisticPosteriorGuide,
     LogisticMarginalGuide, LogisticLikelihoodGuide, SigmoidMarginalGuide, SigmoidLikelihoodGuide,
     NormalMarginalGuide, NormalLikelihoodGuide, SigmoidLocationPosteriorGuide, LinearModelLaplaceGuide,
-    LogisticExtrapolationLikelihoodGuide, LogisticExtrapolationPosteriorGuide, LinearModelPosteriorGuide_pk
+    LogisticExtrapolationLikelihoodGuide, LogisticExtrapolationPosteriorGuide, LinearModelPosteriorGuide_pk, LinearModelPosteriorGuide_pk_1d
 )
 from pyro.contrib.glmm.critics import (
     LinearModelAmortizedClassifier, LinearModelClassifier, SigmoidLocationClassifier,
@@ -246,12 +246,18 @@ CASES = [
             #                                         "scale_tril_init": torch.tensor([[0.2236, 0., 0.], [0., 0.2236, 0.], [0., 0., 0.2236] ])
             #                                         ,"use_softplus":False}),
             #   "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),
+            # (vnmc,
+            #  {"num_samples": [1, 10, 1, 2], "num_steps": 1400, "final_num_samples": [10, 100, 1, 1000],
+            #   "guide": (LinearModelPosteriorGuide_pk_1d, {"regressor_init": 0.1,
+            #                                         "scale_tril_init": 0.2236
+            #                                         ,"use_softplus":False}),
+            #   "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),    
             (vnmc,
-             {"num_samples": [1, 10, 1, 2], "num_steps": 1400, "final_num_samples": [20, 100, 1, 30],
-              "guide": (LinearModelPosteriorGuide_pk2, {"regressor_init": 0.01,
+             {"num_samples": [1, 10, 1, 2], "num_steps": 500, "final_num_samples": [20, 100, 1, 30],
+              "guide": (LinearModelPosteriorGuide_pk, {"regressor_init": 0.01,
                                                     "scale_tril_init": torch.tensor([[0.2236, 0., 0.], [0., 0.2236, 0.], [0., 0., 0.2236] ])
                                                     ,"use_softplus":False}),
-              "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),
+              "optim": (optim.Adam, {"optim_args": {"lr": 0.005}})}),
             # (vnmc,
             #  {"num_samples": [1, 10, 1, 2], "num_steps": 1400, "final_num_samples": [20, 100, 1, 30],
             #   "guide": (LinearModelPosteriorGuide, {"regressor_init": 0.1,

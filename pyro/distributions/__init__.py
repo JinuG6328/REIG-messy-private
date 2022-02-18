@@ -31,6 +31,7 @@ from pyro.distributions.von_mises_3d import VonMises3D
 from pyro.distributions.zero_inflated_poisson import ZeroInflatedPoisson
 
 from pyro.distributions.log_normal_ import LogNormal_
+from pyro.distributions.log_normal_2 import LogNormal_2
 from pyro.distributions.log_multvar_ import LogMultivariateNormal_
 
 from . import constraints, kl, transforms

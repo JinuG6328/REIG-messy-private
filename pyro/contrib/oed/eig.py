@@ -1606,10 +1606,18 @@ def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
         conditional_guide = pyro.condition(guide, data=y_dict)
         guide_trace = poutine.trace(conditional_guide).get_trace(
             y_dict, reexpanded_design, observation_labels, target_labels)
+        
+        # import pdb
+        # pdb.set_trace()
         ### 
         # guide_trace = poutine.trace(guide).get_trace(
         #     y_dict_unexp, reexpanded_design, observation_labels, target_labels)
-        theta_y_dict = {l: guide_trace.nodes[l]["value"] for l in target_labels}
+        try:
+            theta_y_dict = {l: guide_trace.nodes[l]["value"] for l in target_labels}
+        except:
+            import pdb
+            pdb.set_trace()
+            print("here")
         theta_y_dict.update(y_dict)
         guide_trace.compute_log_prob()
 
