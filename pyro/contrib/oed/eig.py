@@ -845,7 +845,8 @@ def _ace_eig_loss(model, guide, M, observation_labels, target_labels):
     def loss_fn(design, num_particles, evaluation=False, **kwargs):
         N = num_particles
         expanded_design = lexpand(design, N)
-
+        import pdb
+        pdb.set_trace()
         # Sample from p(y, theta | d)
         trace = poutine.trace(model).get_trace(expanded_design)
         y_dict_exp = {l: lexpand(trace.nodes[l]["value"], M) for l in observation_labels}
@@ -853,19 +854,27 @@ def _ace_eig_loss(model, guide, M, observation_labels, target_labels):
         theta_dict = {l: trace.nodes[l]["value"] for l in target_labels}
 
         trace.compute_log_prob()
+        # prior + #likelihood
         marginal_terms_cross = sum(trace.nodes[l]["log_prob"] for l in target_labels)
+        asdf = sum(trace.nodes[l]["log_prob"] for l in target_labels)
         marginal_terms_cross += sum(trace.nodes[l]["log_prob"] for l in observation_labels)
 
         reguide_trace = poutine.trace(pyro.condition(guide, data=theta_dict)).get_trace(
             y_dict, expanded_design, observation_labels, target_labels
         )
         reguide_trace.compute_log_prob()
+        # posterior distribution
         marginal_terms_cross -= sum(reguide_trace.nodes[l]["log_prob"] for l in target_labels)
-
+        sdfg = sum(reguide_trace.nodes[l]["log_prob"] for l in target_labels)
         # Sample M times from q(theta | y, d) for each y
         reexpanded_design = lexpand(expanded_design, M)
         guide_trace = poutine.trace(guide).get_trace(
             y_dict, reexpanded_design, observation_labels, target_labels
+        )
+        import pdb
+        pdb.set_trace()
+        guide_trace1 = poutine.trace(guide).get_trace(
+            y_dict_exp, reexpanded_design, observation_labels, target_labels
         )
         theta_y_dict = {l: guide_trace.nodes[l]["value"] for l in target_labels}
         theta_y_dict.update(y_dict_exp)
@@ -875,7 +884,9 @@ def _ace_eig_loss(model, guide, M, observation_labels, target_labels):
         model_trace = poutine.trace(pyro.condition(model, data=theta_y_dict)).get_trace(reexpanded_design)
         model_trace.compute_log_prob()
 
+        # - posterior distribution
         marginal_terms_proposal = -sum(guide_trace.nodes[l]["log_prob"] for l in target_labels)
+        # likelihood + # prior
         marginal_terms_proposal += sum(model_trace.nodes[l]["log_prob"] for l in target_labels)
         marginal_terms_proposal += sum(model_trace.nodes[l]["log_prob"] for l in observation_labels)
 

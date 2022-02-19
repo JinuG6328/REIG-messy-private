@@ -109,6 +109,8 @@ def summed_posterior_loss(prior_mean, prior_sd, xi_init):
 
 def summed_ace_loss(prior_mean, prior_sd, xi_init):
     def loss(design_placeholder, num_samples=1000, control_variate=0., **kwargs):
+        import pdb
+        pdb.set_trace()
         design = pyro.param('xi', xi_init, constraint=constraints.positive)
         batch_shape = design.shape[:-1]
         posterior_mean = pyro.param("q_mean", prior_mean.clone().expand(batch_shape + (66,)))
@@ -165,6 +167,8 @@ def neg_loss(loss):
 def opt_eig_loss_w_history(design, loss_fn, num_samples, num_steps, optim, time_budget):
     if time_budget is not None:
         num_steps = 100000000000
+    import pdb
+    pdb.set_trace()
     params = None
     est_loss_history = []
     xi_history = []
@@ -262,6 +266,8 @@ def main(num_steps, time_budget, experiment_name, num_parallel, estimators, seed
                    'xi_history': xi_history, 'est_eig_history': est_eig_history, 'eig_history': eig_history,
                    'wall_times': wall_times}
 
+        import pdb
+        pdb.set_trace()
         # Build heatmap
         grid_points = 100
         b0low = min(0.05, xi_history[:, 0].min())

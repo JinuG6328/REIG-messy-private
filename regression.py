@@ -25,6 +25,8 @@ def get_git_revision_hash():
 def make_regression_model(w_loc, w_scale, sigma_scale, xi_init, observation_label="y"):
     def regression_model(design_prototype):
         design = pyro.param("xi", xi_init)
+        # import pdb
+        # pdb.set_trace()
         design = (design / design.norm(dim=-1, p=1, keepdim=True)).expand(design_prototype.shape)
         if is_bad(design):
             raise ArithmeticError("bad design, contains nan or inf")
@@ -192,6 +194,8 @@ def main(num_steps, num_samples, time_budget, experiment_name, estimators, seed,
             loss = neg_loss(eig_loss)
 
         elif estimator == 'ace':
+            # import pdb
+            # pdb.set_trace()
             guide = PosteriorGuide(n, p, (num_parallel,)).to(device)
             eig_loss = _ace_eig_loss(model_learn_xi, guide, contrastive_samples, ["y"], targets)
             loss = neg_loss(eig_loss)
@@ -229,16 +233,16 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Gradient-based design optimization (one shot) with a linear model")
     parser.add_argument("--num-steps", default=500000, type=int)
     parser.add_argument("--time-budget", default=1200, type=int)
-    parser.add_argument("--num-samples", default=10, type=int)
-    parser.add_argument("--num-parallel", default=10, type=int)
+    parser.add_argument("--num-samples", default=11, type=int)
+    parser.add_argument("--num-parallel", default=1, type=int)
     parser.add_argument("--name", default="", type=str)
     parser.add_argument("--estimator", default="posterior", type=str)
     parser.add_argument("--seed", default=-1, type=int)
     parser.add_argument("--start-lr", default=0.001, type=float)
     parser.add_argument("--end-lr", default=0.001, type=float)
     parser.add_argument("--device", default="cuda:0", type=str)
-    parser.add_argument("-n", default=20, type=int)
-    parser.add_argument("-p", default=20, type=int)
+    parser.add_argument("-n", default=21, type=int)
+    parser.add_argument("-p", default=22, type=int)
     parser.add_argument("--scale", default=1., type=float)
     args = parser.parse_args()
     main(args.num_steps, args.num_samples, args.time_budget, args.name, args.estimator, args.seed, args.num_parallel,
