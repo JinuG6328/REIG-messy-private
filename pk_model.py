@@ -42,7 +42,7 @@ class PosteriorGuide(nn.Module):
         n_hidden = 64
         self.linear1 = TensorLinear(*batching, y_dim, n_hidden)
         self.linear2 = TensorLinear(*batching, n_hidden, n_hidden)
-        self.output_layer = TensorLinear(*batching, n_hidden, w_dim + 2)
+        self.output_layer = TensorLinear(*batching, n_hidden, w_dim + w_dim)
         self.covariance_shape = batching + (w_dim, w_dim)
         self.softplus = nn.Softplus()
         self.relu = nn.ReLU()
@@ -52,22 +52,20 @@ class PosteriorGuide(nn.Module):
         x = self.relu(self.linear1(y))
         x = self.relu(self.linear2(x))
         final = self.output_layer(x)
+        
+        import pdb
+        pdb.set_trace()
+        
+        posterior_mean = final[..., :-3]
+        posterior_scale = final[...,-3:]
 
-        posterior_mean = final[..., :-2]
-        scale_tril_multiplier = 1e-6 + self.softplus(final[..., -1])
+        # scale_tril_multiplier = 1e-6 + self.softplus(final[..., -1])
 
         pyro.module("posterior_guide", self)
         
-        posterior_scale_tril = pyro.param(
-            "posterior_scale_tril",
-            torch.eye(posterior_mean.shape[-1], device=posterior_mean.device).expand(self.covariance_shape),
-            constraint=constraints.lower_cholesky
-        )
-        posterior_scale_tril = posterior_scale_tril * scale_tril_multiplier.unsqueeze(-1).unsqueeze(-1)
-
-        batch_shape = design_prototype.shape[:-2]
+        batch_shape = design_prototype.shape[:-1]
         with pyro.plate_stack("guide_plate_stack", batch_shape):
-            pyro.sample("w", dist.MultivariateNormal(posterior_mean, scale_tril=posterior_scale_tril))
+            pyro.sample("w", dist.LogNormal(posterior_mean, posterior_scale))
 
 
 def neg_loss(loss):
@@ -116,7 +114,7 @@ def main(name, num_inner_samples, num_outer_samples, device, n, p):
     # print(design.shape, design.max(), design.min())
     # num_parallel = design.shape[0]
 
-    xi = torch.zeros((num_parallel, n, p), device=device)
+    xi = torch.ones((num_parallel, n, p), device=device)
 
     w_prior_loc = torch.zeros(p, device=device)
     w_prior_scale = torch.ones(p, device=device)
