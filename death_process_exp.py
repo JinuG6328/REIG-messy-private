@@ -38,36 +38,9 @@ def make_y_space(n):
     return torch.tensor(space, dtype=torch.float)
 
 
-def summed_posterior_loss(prior_mean, prior_sd, num_samples):
-    def loss(design):
-        batch_shape = design.shape[:-1]
-        with pyro.plate_stack("plate_stack", (num_samples,) + batch_shape):
-            samples = pyro.sample("b", dist.LogNormal(prior_mean, prior_sd))
-
-        lp1m1 = -(samples * design[..., 0]).unsqueeze(-1)
-        lp2m1 = -(samples * design[..., 1]).unsqueeze(-1)
-
-        def log_prob(lp1m1, lp2m1):
-            lp1 = (1 - lp1m1.exp()).log()
-            lp2 = (1 - lp2m1.exp()).log()
-
-            y = make_y_space(N)
-            log_prob_y = torch.lgamma(torch.tensor(N + 1, dtype=torch.float)) - torch.lgamma(y[:, 0] + 1) - torch.lgamma(y[:, 1] + 1) \
-                         - torch.lgamma(N - y.sum(-1) + 1) + y[:, 0] * lp1 + y[:, 1] * lp2 + (N - y[:, 0]) * lp1m1 \
-                         + (N - y[:, 0] - y[:, 1]) * lp2m1
-            return log_prob_y
-
-        likelihoods = log_prob(lp1m1, lp2m1)
-        posterior_mean = pyro.param("q_mean", prior_mean.clone().expand(batch_shape + (66,)))
-        posterior_sd = pyro.param("q_sd", prior_sd.clone().expand(batch_shape + (66,)), constraint=constraints.positive)
-        q_dist = dist.LogNormal(posterior_mean, posterior_sd)
-        qlp = q_dist.log_prob(samples.unsqueeze(-1).expand(num_samples, *batch_shape, 66))
-        eig_estimate = -(likelihoods.exp() * qlp).sum(-1).mean(0)
-        return eig_estimate
-    return loss
-
-
 def summed_ace_loss(prior_mean, prior_sd, num_samples):
+    import pdb
+    pdb.set_trace()
     def loss(design):
         batch_shape = design.shape[:-1]
         posterior_mean = pyro.param("q_mean", prior_mean.clone().expand(batch_shape + (66,)))

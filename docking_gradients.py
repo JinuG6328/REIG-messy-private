@@ -113,7 +113,8 @@ class PosteriorGuide(nn.Module):
         x = self.relu(self.linear1(y))
         x = self.relu(self.linear2(x))
         final = self.output_layer(x)
-
+        import pdb
+        pdb.set_trace()
         top_c = self.softplus(final[..., 0:2])
         bottom_c = self.softplus(final[..., 2:4])
         ee50_mu = final[..., 4]
@@ -287,10 +288,10 @@ def main(num_steps, high_acc_freq, num_samples, experiment_name, estimators, see
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Gradient-based design optimization (one shot) with a linear model")
-    parser.add_argument("--num-steps", default=500000, type=int)
+    parser.add_argument("--num-steps", default=5000, type=int)
     parser.add_argument("--high-acc-freq", default=50000, type=int)
     parser.add_argument("--num-samples", default=10, type=int)
-    parser.add_argument("--num-parallel", default=10, type=int)
+    parser.add_argument("--num-parallel", default=1, type=int)
     parser.add_argument("--name", default="", type=str)
     parser.add_argument("--estimator", default="posterior", type=str)
     parser.add_argument("--seed", default=-1, type=int)

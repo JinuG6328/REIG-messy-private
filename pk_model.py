@@ -1,12 +1,24 @@
 import argparse
 import pickle
 import torch
+import math
+
+from torch import nn
+from torch.distributions import constraints
+from contextlib import ExitStack
+
 
 import pyro
 import pyro.distributions as dist
+import pyro.optim as optim
+from pyro import poutine
+from pyro.contrib.oed.eig import _eig_from_ape, pce_eig, _ace_eig_loss, _posterior_loss
 from pyro.contrib.oed.eig import opt_eig_ape_loss, _vnmc_eig_loss, _ace_eig_loss
-from pyro.contrib.util import rmv
+from pyro.contrib.util import iter_plates_to_shape, rexpand, rmv
+
 from pyro.util import is_bad
+import numpy as np
+import matplotlib.pyplot as plt
 
 output_dir = "./run_outputs/gradinfo/"
 
@@ -42,30 +54,41 @@ class PosteriorGuide(nn.Module):
         n_hidden = 64
         self.linear1 = TensorLinear(*batching, y_dim, n_hidden)
         self.linear2 = TensorLinear(*batching, n_hidden, n_hidden)
-        self.output_layer = TensorLinear(*batching, n_hidden, w_dim + w_dim)
-        self.covariance_shape = batching + (w_dim, w_dim)
+        self.output_layer = TensorLinear(*batching, n_hidden, w_dim+w_dim)
+        # self.covariance_shape = batching + (w_dim, w_dim)
         self.softplus = nn.Softplus()
         self.relu = nn.ReLU()
 
     def forward(self, y_dict, design_prototype, observation_labels, target_labels):
+        # intmed = y_dict["y"]
+        # y = (intmed - intmed.mean()) / sqrt(intmed.var())
         y = y_dict["y"] - .5
         x = self.relu(self.linear1(y))
         x = self.relu(self.linear2(x))
         final = self.output_layer(x)
         
-        import pdb
-        pdb.set_trace()
-        
-        posterior_mean = final[..., :-3]
-        posterior_scale = final[...,-3:]
+        posterior_mean = final[..., 0:3]
+        posterior_scale = self.softplus(final[...,3:6])
 
-        # scale_tril_multiplier = 1e-6 + self.softplus(final[..., -1])
+        # import pdb
+        # pdb.set_trace()
+        # posterior_scale = pyro.param(
+        #     "posterior_scale",
+        #     0.2236*torch.ones(posterior_mean.shape[-1], device=posterior_mean.device),
+        #     constraint=constraints.positive)
 
-        pyro.module("posterior_guide", self)
-        
+
+        pyro.module("posterior_guide", self)    
         batch_shape = design_prototype.shape[:-1]
-        with pyro.plate_stack("guide_plate_stack", batch_shape):
-            pyro.sample("w", dist.LogNormal(posterior_mean, posterior_scale))
+        with ExitStack() as stack:
+            for plate in iter_plates_to_shape(batch_shape):
+                stack.enter_context(plate)
+            pyro.sample("w", dist.LogNormal(posterior_mean, posterior_scale).to_event(1))
+
+    def reset_parameters(self):
+        self.linear1.reset_parameters()
+        self.linear2.reset_parameters()
+        self.output_layer.reset_parameters()
 
 
 def neg_loss(loss):
@@ -75,14 +98,18 @@ def neg_loss(loss):
     return new_loss
 
 
-def make_pk_model(w_loc, w_scale, obs_sd_add, obs_sd_mult, observation_label='y'):
-    def pk_model(design):
-        batch_shape = desgin.shape[:-1]
+def make_pk_model(w_loc, w_scale, obs_sd_add, obs_sd_mult, xi_init, observation_label='y'):
+    def pk_model(design_prototype):
+        design = xi_init.expand(design_prototype.shape)
+        batch_shape = design.shape[:-1]
         batch_shape_ = batch_shape[1:]
         D = 400.
-        with pyro.plate_stack("plate_stack", batch_shape_):
+        with ExitStack() as stack:
+            for plate in iter_plates_to_shape(batch_shape_):
+                stack.enter_context(plate)
             w = pyro.sample("w", dist.LogNormal(w_loc, w_scale).to_event(1))
-            
+            # import pdb
+            # pdb.set_trace()
             new_size = torch.ones(len(w.shape))
             new_size[0] = batch_shape[0]
             new_size = tuple(new_size.int().tolist())
@@ -103,55 +130,62 @@ def make_pk_model(w_loc, w_scale, obs_sd_add, obs_sd_mult, observation_label='y'
 
 
 
-def main(name, num_inner_samples, num_outer_samples, device, n, p):
+def main(name, num_inner_samples, num_outer_samples, device, num_parallel):
+    torch.cuda.empty_cache()
+    # xi_list = np.arange(1,24,1)
+    # uplist = []
+    # lowlist = []
+    # for i in xi_list:
+    xi = args.xi*torch.ones(1).to(device)
+    print(xi)
+    w_prior_loc = torch.tensor([np.log(1), np.log(0.1), np.log(20)]).float().to(device)
+    w_prior_scale = torch.tensor([0.2236, 0.2236, 0.2236]).to(device)
 
-    # fname = output_dir + name + ".pickle"
-    # with open(fname, 'rb') as f:
-    #     results = pickle.load(f)
+    obs_sd_add = math.sqrt(0.1)
+    obs_sd_mult = math.sqrt(0.01)
+    model = make_pk_model(
+        w_prior_loc, w_prior_scale, obs_sd_add, obs_sd_mult, xi)
 
-    # xi_history = results['xi_history']
-    # design = xi_history[-1].to(device)
-    # print(design.shape, design.max(), design.min())
-    # num_parallel = design.shape[0]
+    guide = PosteriorGuide(1, 3, (num_parallel,)).to(device)
 
-    xi = torch.ones((num_parallel, n, p), device=device)
-
-    w_prior_loc = torch.zeros(p, device=device)
-    w_prior_scale = torch.ones(p, device=device)
-
-    model = make_regression_model(
-        w_prior_loc, w_prior_scale, sigma_prior_scale)
-
-    guide = PosteriorGuide(n, p, (num_parallel,)).to(device)
-    targets = ["w", "sigma"]
-    eig_loss = _ace_eig_loss(model, guide, 10, ["y"], targets)
+    targets = ["w"]
+    eig_loss = _ace_eig_loss(model, guide, ["y"], targets)
     loss = neg_loss(eig_loss)
     optimizer = pyro.optim.Adam({"lr": 0.001})
 
     # Train guide
     print("Training")
-    opt_eig_ape_loss(design, loss, num_samples=10, num_steps=20000, optim=optimizer)
-
-    # Evaluate
+    checking = opt_eig_ape_loss(xi, loss, num_samples=(2,20,1,5), num_steps=5000, optim=optimizer, final_num_samples=(1,10000,1,1000))
+    # # Evaluate
     print("Evaluation")
-    lower_loss = _ace_eig_loss(model, guide, num_inner_samples, "y", targets)  # isn't that an annoying API difference?
-    upper_loss = _vnmc_eig_loss(model, guide, "y", targets)
-    lower, upper = 0., 0.
-    max_samples = 10000
-    n_per_batch = max_samples // num_inner_samples
-    n_batches = num_inner_samples * num_outer_samples // max_samples
-    for i in range(n_batches):
-        print(i)
-        lower += lower_loss(design, n_per_batch, evaluation=True)[1].detach().cpu()
-        upper += upper_loss(design, (n_per_batch, num_inner_samples), evaluation=True)[1].detach().cpu()
+    print("lower", checking[0][1].detach().cpu())
+    print("uppper", checking[1][1].detach().cpu())
+    import pdb
+    pdb.set_trace()
+    # lower_loss = _ace_eig_loss(model, guide, num_inner_samples, "y", targets)  # isn't that an annoying API difference?
+    # # upper_loss = _vnmc_eig_loss(model, guide, "y", targets)
+    # lower, upper = 0., 0.
+    # max_samples = 9000
+    # n_per_batch = max_samples // num_inner_samples
+    # n_batches = num_inner_samples * num_outer_samples // max_samples
+    # import pdb
+    # pdb.set_trace()
+    # lower,upper = lower_loss(xi, max_samples, evaluation=True).detach().cpu()
+    # import pdb
+    # pdb.set_trace()
+    # # upper = upper_loss(xi, (max_samples, num_inner_samples), evaluation=True)[1].detach().cpu()
+    # print(lower)
+    # print(upper)
+    # # lowlist.append(lower)
+    # # uplist.append(upper)
+    # torch.cuda.empty_cache()
 
-    results['final_upper_bound'] = upper.cpu() / n_batches
-    results['final_lower_bound'] = lower.cpu() / n_batches
+    # for i in range(n_batches):
+    
+    # pdb.set_trace()
+    # plt.plot(lowlist)
+    # plt.plot(uplist)
 
-    print(results['final_lower_bound'], results['final_upper_bound'])
-
-    with open(fname, 'wb') as f:
-        pickle.dump(results, f)
 
 
 if __name__ == "__main__":
@@ -159,29 +193,9 @@ if __name__ == "__main__":
     parser.add_argument("--name", default="", type=str)
     parser.add_argument("--num-inner-samples", default=2500, type=int)
     parser.add_argument("--num-outer-samples", default=100000, type=int)
+    parser.add_argument("--num-parallel", default=1, type=int)
     parser.add_argument("--device", default="cuda:0", type=str)
-    parser.add_argument("-n", default=20, type=int)
-    parser.add_argument("-p", default=20, type=int)
-    parser.add_argument("--scale", default=1., type=float)
+    parser.add_argument("--xi", default=1, type=int)
     args = parser.parse_args()
 
-    main(args.name, args.num_inner_samples, args.num_outer_samples, args.device, args.n, args.p, args.scale)
-
-
-# def make_regression_model(w_loc, w_scale, sigma_scale, observation_label="y"):
-#     def regression_model(design):
-#         design = design / design.norm(dim=-1, p=1, keepdim=True)
-#         if is_bad(design):
-#             raise ArithmeticError("bad design, contains nan or inf")
-#         batch_shape = design.shape[:-2]
-#         with pyro.plate_stack("plate_stack", batch_shape):
-#             # `w` is shape p, the prior on each component is independent
-#             w = pyro.sample("w", dist.Laplace(w_loc, w_scale).to_event(1))
-#             # `sigma` is scalar
-#             sigma = 1e-6 + pyro.sample("sigma", dist.Exponential(sigma_scale)).unsqueeze(-1)
-#             mean = rmv(design, w)
-#             sd = sigma
-#             y = pyro.sample(observation_label, dist.Normal(mean, sd).to_event(1))
-#             return y
-
-#     return regression_model
+    main(args.name, args.num_inner_samples, args.num_outer_samples, args.device, args.num_parallel)

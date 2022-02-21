@@ -651,7 +651,6 @@ def opt_eig_ape_loss(design, loss_fn, num_samples, num_steps, optim, return_hist
         except AttributeError:
             pass
         # print(pyro.param("xi").detach().squeeze())
-
     _, loss = loss_fn(final_design, final_num_samples, evaluation=True)
     if return_history:
         return torch.stack(history), loss
@@ -839,14 +838,12 @@ def _lfire_loss(model_marginal, model_conditional, h, observation_labels, target
 
     return loss_fn
 
-
-def _ace_eig_loss(model, guide, M, observation_labels, target_labels):
+def _ace_eig_loss_orig(model, guide, M, observation_labels, target_labels):
 
     def loss_fn(design, num_particles, evaluation=False, **kwargs):
         N = num_particles
         expanded_design = lexpand(design, N)
-        # import pdb
-        # pdb.set_trace()
+
         # Sample from p(y, theta | d)
         trace = poutine.trace(model).get_trace(expanded_design)
         y_dict_exp = {l: lexpand(trace.nodes[l]["value"], M) for l in observation_labels}
@@ -854,16 +851,13 @@ def _ace_eig_loss(model, guide, M, observation_labels, target_labels):
         theta_dict = {l: trace.nodes[l]["value"] for l in target_labels}
 
         trace.compute_log_prob()
-        # prior + #likelihood
         marginal_terms_cross = sum(trace.nodes[l]["log_prob"] for l in target_labels)
-        asdf = sum(trace.nodes[l]["log_prob"] for l in target_labels)
         marginal_terms_cross += sum(trace.nodes[l]["log_prob"] for l in observation_labels)
 
         reguide_trace = poutine.trace(pyro.condition(guide, data=theta_dict)).get_trace(
             y_dict, expanded_design, observation_labels, target_labels
         )
         reguide_trace.compute_log_prob()
-        # posterior distribution
         marginal_terms_cross -= sum(reguide_trace.nodes[l]["log_prob"] for l in target_labels)
 
         # Sample M times from q(theta | y, d) for each y
@@ -871,9 +865,6 @@ def _ace_eig_loss(model, guide, M, observation_labels, target_labels):
         guide_trace = poutine.trace(guide).get_trace(
             y_dict, reexpanded_design, observation_labels, target_labels
         )
-        # import pdb
-        # pdb.set_trace()
-
         theta_y_dict = {l: guide_trace.nodes[l]["value"] for l in target_labels}
         theta_y_dict.update(y_dict_exp)
         guide_trace.compute_log_prob()
@@ -882,9 +873,7 @@ def _ace_eig_loss(model, guide, M, observation_labels, target_labels):
         model_trace = poutine.trace(pyro.condition(model, data=theta_y_dict)).get_trace(reexpanded_design)
         model_trace.compute_log_prob()
 
-        # - posterior distribution
         marginal_terms_proposal = -sum(guide_trace.nodes[l]["log_prob"] for l in target_labels)
-        # likelihood + # prior
         marginal_terms_proposal += sum(model_trace.nodes[l]["log_prob"] for l in target_labels)
         marginal_terms_proposal += sum(model_trace.nodes[l]["log_prob"] for l in observation_labels)
 
@@ -899,11 +888,121 @@ def _ace_eig_loss(model, guide, M, observation_labels, target_labels):
 
     return loss_fn
 
+def _ace_eig_loss(model, guide, observation_labels, target_labels):
+
+    def loss_fn(design, num_particles, evaluation=False, **kwargs):
+        N1, N2, M1, M2 = num_particles
+        expanded_design = lexpand(design, N1, N2)
+
+        # Sample from p(y, theta | d)
+        trace = poutine.trace(model).get_trace(expanded_design)
+        y_dict_exp = {l: lexpand(trace.nodes[l]["value"], M1, M2) for l in observation_labels}
+        y_dict = {l: trace.nodes[l]["value"] for l in observation_labels}
+        theta_dict = {l: trace.nodes[l]["value"] for l in target_labels}
+
+        trace.compute_log_prob()
+        # import pdb
+        # pdb.set_trace()
+        marginal_terms_cross = sum(trace.nodes[l]["log_prob"] for l in observation_labels)
+        marginal_terms_cross += sum(trace.nodes[l]["log_prob"] for l in target_labels)
+
+        reguide_trace = poutine.trace(pyro.condition(guide, data=theta_dict)).get_trace(
+            y_dict, expanded_design, observation_labels, target_labels
+        )
+        reguide_trace.compute_log_prob()
+        marginal_terms_cross -= sum(reguide_trace.nodes[l]["log_prob"] for l in target_labels)
+
+        # Sample M times from q(theta | y, d) for each y
+        reexpanded_design = lexpand(expanded_design, M1, M2)
+        guide_trace = poutine.trace(guide).get_trace(
+            y_dict, reexpanded_design, observation_labels, target_labels
+        )
+        theta_y_dict = {l: guide_trace.nodes[l]["value"] for l in target_labels}
+        theta_y_dict.update(y_dict_exp)
+        guide_trace.compute_log_prob()
+
+        # Re-run that through the model to compute the joint
+        model_trace = poutine.trace(pyro.condition(model, data=theta_y_dict)).get_trace(reexpanded_design)
+        model_trace.compute_log_prob()
+
+        marginal_terms_proposal = -sum(guide_trace.nodes[l]["log_prob"] for l in target_labels)
+        marginal_terms_proposal += sum(model_trace.nodes[l]["log_prob"] for l in target_labels)
+        marginal_terms_proposal += sum(model_trace.nodes[l]["log_prob"] for l in observation_labels)
+
+        marginal_terms = torch.cat([lexpand(marginal_terms_cross, 1,1), marginal_terms_proposal], dim = 1)
+        terms = -marginal_terms.logsumexp((0,1)) + math.log(M1*M2 + 1)
+
+        # At eval time, add p(y | theta, d) terms
+        if evaluation:
+            terms += sum(trace.nodes[l]["log_prob"] for l in observation_labels)
+            terms1 = -marginal_terms_proposal.logsumexp((0,1)) + math.log(M1*M2)            
+            terms1 += sum(trace.nodes[l]["log_prob"] for l in observation_labels)
+            import pdb
+            pdb.set_trace()
+        return _safe_mean_terms_2d(terms)
+
+    return loss_fn
+
+
+def _ace_eig_loss_working(model, guide, observation_labels, target_labels):
+
+    def loss_fn(design, num_particles, evaluation=False, **kwargs):
+        N, M = num_particles
+        expanded_design = lexpand(design, N)
+
+        # Sample from p(y, theta | d)
+        trace = poutine.trace(model).get_trace(expanded_design)
+        y_dict_exp = {l: lexpand(trace.nodes[l]["value"], M) for l in observation_labels}
+        y_dict = {l: trace.nodes[l]["value"] for l in observation_labels}
+        theta_dict = {l: trace.nodes[l]["value"] for l in target_labels}
+
+        trace.compute_log_prob()
+        marginal_terms_cross = sum(trace.nodes[l]["log_prob"] for l in target_labels)
+        marginal_terms_cross += sum(trace.nodes[l]["log_prob"] for l in observation_labels)
+
+        reguide_trace = poutine.trace(pyro.condition(guide, data=theta_dict)).get_trace(
+            y_dict, expanded_design, observation_labels, target_labels
+        )
+        reguide_trace.compute_log_prob()
+        marginal_terms_cross -= sum(reguide_trace.nodes[l]["log_prob"] for l in target_labels)
+
+        # Sample M times from q(theta | y, d) for each y
+        reexpanded_design = lexpand(expanded_design, M)
+        guide_trace = poutine.trace(guide).get_trace(
+            y_dict, reexpanded_design, observation_labels, target_labels
+        )
+        theta_y_dict = {l: guide_trace.nodes[l]["value"] for l in target_labels}
+        theta_y_dict.update(y_dict_exp)
+        guide_trace.compute_log_prob()
+
+        # Re-run that through the model to compute the joint
+        model_trace = poutine.trace(pyro.condition(model, data=theta_y_dict)).get_trace(reexpanded_design)
+        model_trace.compute_log_prob()
+
+        marginal_terms_proposal = -sum(guide_trace.nodes[l]["log_prob"] for l in target_labels)
+        marginal_terms_proposal += sum(model_trace.nodes[l]["log_prob"] for l in target_labels)
+        marginal_terms_proposal += sum(model_trace.nodes[l]["log_prob"] for l in observation_labels)
+
+        marginal_terms = torch.cat([lexpand(marginal_terms_cross, 1), marginal_terms_proposal])
+        terms = -marginal_terms.logsumexp(0) + math.log(M + 1)
+
+        # At eval time, add p(y | theta, d) terms
+        if evaluation:
+            terms += sum(trace.nodes[l]["log_prob"] for l in observation_labels)
+            terms1 = -marginal_terms_proposal.logsumexp(0) + math.log(M)            
+            terms1 += sum(trace.nodes[l]["log_prob"] for l in observation_labels)
+            import pdb
+            pdb.set_trace()
+        return _safe_mean_terms(terms)
+
+    return loss_fn
 
 def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
     """VNMC loss: to evaluate directly use `vnmc_eig` setting `num_steps=0`."""
 
     def loss_fn(design, num_particles, evaluation=False, **kwargs):
+        # import pdb
+        # pdb.set_trace()
         N, M = num_particles
         expanded_design = lexpand(design, N)
 
@@ -979,6 +1078,18 @@ def _safe_mean_terms(terms):
     loss = terms.sum(0) / nonnan
     agg_loss = loss.sum()
     return agg_loss, loss
+
+def _safe_mean_terms_2d(terms):
+    mask = torch.isnan(terms) | (terms == float('-inf')) | (terms == float('inf'))
+    if terms.dtype is torch.float32:
+        nonnan = (~mask).sum((0,1)).float()
+    elif terms.dtype is torch.float64:
+        nonnan = (~mask).sum((0,1)).double()
+    terms[mask] = 0.
+    loss = terms.sum((0,1)) / nonnan
+    agg_loss = loss.sum()
+    return agg_loss, loss
+
 
 
 def xexpx(a):

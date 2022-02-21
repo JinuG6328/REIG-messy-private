@@ -132,17 +132,18 @@ def opt_eig_loss_w_history(design, loss_fn, num_samples, num_steps, optim, time_
         agg_loss.backward(retain_graph=True)
         est_loss_history.append(loss.detach())
         wall_times.append(time.time() - t)
-        import pdb
-        pdb.set_trace()
+        # import pdb
+        # pdb.set_trace()
         optim(params)
         optim.step()
         # print(pyro.param("xi")[0, 0, ...])
         print(step)
+        # print(design)
         print('eig', baseline.squeeze())
         if time_budget and time.time() - t > time_budget:
             break
-    import pdb
-    pdb.set_trace()
+    # import pdb
+    # pdb.set_trace()
     # xi_history.append(pyro.param('xi').detach().clone())
 
     est_loss_history = torch.stack(est_loss_history)
@@ -198,7 +199,11 @@ def main(num_steps, num_samples, time_budget, experiment_name, estimators, seed,
         xi_history, est_loss_history, wall_times = opt_eig_loss_w_history(
             design_prototype, loss, num_samples=num_samples, num_steps=num_steps, optim=scheduler,
             time_budget=time_budget)
-
+        import pdb
+        pdb.set_trace()
+        num_inner_samples = 100
+        lower_loss = _ace_eig_loss(model_learn_xi, guide, num_inner_samples, "y", targets)  # isn't that an annoying API difference?
+        check = lower_loss(xi_init, 500, evaluation=True)
 
         est_eig_history = -est_loss_history
 

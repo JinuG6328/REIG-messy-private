@@ -30,6 +30,8 @@ def make_regression_model(w_loc, w_scale, sigma_scale, xi_init, observation_labe
         design = (design / design.norm(dim=-1, p=1, keepdim=True)).expand(design_prototype.shape)
         if is_bad(design):
             raise ArithmeticError("bad design, contains nan or inf")
+        import pdb
+        pdb.set_trace()
         batch_shape = design.shape[:-2]
         with pyro.plate_stack("plate_stack", batch_shape):
             # `w` is shape p, the prior on each component is independent
@@ -86,7 +88,8 @@ class PosteriorGuide(nn.Module):
         x = self.relu(self.linear1(y))
         x = self.relu(self.linear2(x))
         final = self.output_layer(x)
-
+        import pdb
+        pdb.set_trace()
         posterior_mean = final[..., :-3]
         gamma_concentration = 1e-6 + self.softplus(final[..., -3])
         gamma_rate = 1. + self.softplus(final[..., -2])
@@ -187,11 +190,11 @@ def main(num_steps, num_samples, time_budget, experiment_name, estimators, seed,
             guide = PosteriorGuide(n, p, (num_parallel,)).to(device)
             loss = _posterior_loss(model_learn_xi, guide, ["y"], targets)
 
-        elif estimator == 'pce':
-            eig_loss = lambda d, N, **kwargs: pce_eig(
-                model=model_learn_xi, design=d, observation_labels=["y"], target_labels=targets,
-                N=N, M=contrastive_samples, **kwargs)
-            loss = neg_loss(eig_loss)
+        # elif estimator == 'pce':
+        #     eig_loss = lambda d, N, **kwargs: pce_eig(
+        #         model=model_learn_xi, design=d, observation_labels=["y"], target_labels=targets,
+        #         N=N, M=contrastive_samples, **kwargs)
+        #     loss = neg_loss(eig_loss)
 
         elif estimator == 'ace':
             # import pdb
