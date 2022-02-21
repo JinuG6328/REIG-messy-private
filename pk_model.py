@@ -101,6 +101,9 @@ def neg_loss(loss):
 def make_pk_model(w_loc, w_scale, obs_sd_add, obs_sd_mult, xi_init, observation_label='y'):
     def pk_model(design_prototype):
         design = xi_init.expand(design_prototype.shape)
+
+        # import pdb
+        # pdb.set_trace()
         batch_shape = design.shape[:-1]
         batch_shape_ = batch_shape[1:]
         D = 400.
@@ -136,7 +139,9 @@ def main(name, num_inner_samples, num_outer_samples, device, num_parallel):
     # uplist = []
     # lowlist = []
     # for i in xi_list:
-    xi = args.xi*torch.ones(1).to(device)
+    xi = torch.arange(1,24,1).unsqueeze(-1).to(device)
+    # xi = args.xi*torch.ones(1).to(device)
+
     print(xi)
     w_prior_loc = torch.tensor([np.log(1), np.log(0.1), np.log(20)]).float().to(device)
     w_prior_scale = torch.tensor([0.2236, 0.2236, 0.2236]).to(device)
@@ -155,7 +160,7 @@ def main(name, num_inner_samples, num_outer_samples, device, num_parallel):
 
     # Train guide
     print("Training")
-    checking = opt_eig_ape_loss(xi, loss, num_samples=(2,20,1,5), num_steps=5000, optim=optimizer, final_num_samples=(1,10000,1,1000))
+    checking = opt_eig_ape_loss(xi, loss, num_samples=(2,20,1,5), num_steps=3000, optim=optimizer, final_num_samples=(1,1000,1,500))
     # # Evaluate
     print("Evaluation")
     print("lower", checking[0][1].detach().cpu())
