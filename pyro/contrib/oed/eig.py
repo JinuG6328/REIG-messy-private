@@ -961,8 +961,8 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
             mean_y = torch.squeeze(terms1.sum(0)/nonnan1)
             true_eig = torch.mean(mean_y,0)
 
-            import pdb
-            pdb.set_trace()
+            # import pdb
+            # pdb.set_trace()
             ## VNMC calculation
             terms2 = -marginal_terms_proposal.cpu().detach().logsumexp((0,1)) + math.log(M1*M2) +likelihood
             terms3 = terms2.detach()
