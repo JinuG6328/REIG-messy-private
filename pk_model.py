@@ -118,7 +118,8 @@ def make_pk_model(w_loc, w_scale, obs_sd_add, obs_sd_mult, xi_init, observation_
             new_size = tuple(new_size.int().tolist())
             w = w.repeat(new_size)
             w = w.reshape(batch_shape + w.shape[-1:])
-
+            # import pdb
+            # pdb.set_trace()
             ka, ke, V = w[...,0], w[...,1], w[...,2]
             design_ = design.squeeze(-1)
 
@@ -160,7 +161,7 @@ def main(name, num_inner_samples, num_outer_samples, device, num_parallel):
 
     # Train guide
     print("Training")
-    checking = opt_eig_ape_loss(xi, loss, num_samples=(2,20,1,5), num_steps=3000, optim=optimizer, final_num_samples=(1,1000,1,500))
+    checking = opt_eig_ape_loss(xi, loss, num_samples=(1,20,1,5), num_steps=3000, optim=optimizer, final_num_samples=(20,1000,1,1000))
     # # Evaluate
     print("Evaluation")
     print("lower", checking[0][1].detach().cpu())

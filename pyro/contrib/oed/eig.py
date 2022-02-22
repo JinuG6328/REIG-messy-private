@@ -998,41 +998,70 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
         #         result_00001_whole.append(opt_result)
         #         result_00001.append(opt_result.fun)
 
-            ## VNMC-REIG Lower bound
+            ## ACE-REIG Lower bound
             min_result_01 =[]
             min_result_01_whole = []
-            for i in range(len(mean_y[0])):
+            for i in range(len(mean_y_[0])):
                 opt_result = lambda_cal_scipy(mean_y_[:,i], 0.1)
                 min_result_01_whole.append(opt_result)
                 min_result_01.append(-opt_result.fun)
 
             min_result_001 = []
             min_result_001_whole = []
-            for i in range(len(mean_y[0])):
+            for i in range(len(mean_y_[0])):
                 opt_result = lambda_cal_scipy(mean_y_[:,i], 0.01)
                 min_result_001_whole.append(opt_result)
                 min_result_001.append(-opt_result.fun)
 
             min_result_0001 =[]
             min_result_0001_whole = []
-            for i in range(len(mean_y[0])):
+            for i in range(len(mean_y_[0])):
                 opt_result = lambda_cal_scipy(mean_y_[:,i], 0.001)
                 min_result_0001_whole.append(opt_result)
                 min_result_0001.append(-opt_result.fun)
 
             min_result_00001 =[]
             min_result_00001_whole = []
-            for i in range(len(mean_y[0])):
+            for i in range(len(mean_y_[0])):
                 opt_result = lambda_cal_scipy(mean_y_[:,i], 0.0001)
                 min_result_00001_whole.append(opt_result)
                 min_result_00001.append(-opt_result.fun)
+
+            # ## VNMC-REIG Lower bound
+            # min_result_01 =[]
+            # min_result_01_whole = []
+            # for i in range(len(mean_y[0])):
+            #     opt_result = lambda_cal_scipy(mean_y_[:,i], 0.1)
+            #     min_result_01_whole.append(opt_result)
+            #     min_result_01.append(-opt_result.fun)
+
+            # min_result_001 = []
+            # min_result_001_whole = []
+            # for i in range(len(mean_y[0])):
+            #     opt_result = lambda_cal_scipy(mean_y_[:,i], 0.01)
+            #     min_result_001_whole.append(opt_result)
+            #     min_result_001.append(-opt_result.fun)
+
+            # min_result_0001 =[]
+            # min_result_0001_whole = []
+            # for i in range(len(mean_y[0])):
+            #     opt_result = lambda_cal_scipy(mean_y_[:,i], 0.001)
+            #     min_result_0001_whole.append(opt_result)
+            #     min_result_0001.append(-opt_result.fun)
+
+            # min_result_00001 =[]
+            # min_result_00001_whole = []
+            # for i in range(len(mean_y[0])):
+            #     opt_result = lambda_cal_scipy(mean_y_[:,i], 0.0001)
+            #     min_result_00001_whole.append(opt_result)
+            #     min_result_00001.append(-opt_result.fun)
 
 
         ## 5000,500 sample result
         # true_eig = torch.tensor([1.7604, 4.0224, 4.2743, 4.4376, 4.5198, 4.5917, 4.5089, 4.4648, 4.3597, 4.1169, 3.4498])
 
             original_result = _safe_mean_terms_2d(terms1)[1].detach()
-            vnmc_result = _safe_mean_terms_2d(terms2)[1].detach()
+            # vnmc_result = _safe_mean_terms_2d(terms2)[1].detach()
         # #     true_result = torch.tensor([ 9.4683e-02,  2.0685e-01,  3.8601e-01,  6.6473e-01,  7.2691e-01,
         # #  3.3955e-01, -2.7518e+00, -1.3657e+01, -5.1344e+01, -2.9789e+02,
         # # -5.7348e+02, -3.7537e+02, -3.6712e+02, -3.9280e+02, -4.3614e+02,
@@ -1041,14 +1070,14 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
         #     # pdb.set_trace()
         #     ace_10 = _safe_mean_terms_2d(terms_10_ace)[1].detach()
         #     vnmc_10 = _safe_mean_terms_2d(terms_10_vnmc)[1].detach()
-            ace_30 = _safe_mean_terms_2d(terms_30_ace)[1].detach()
-            vnmc_30 = _safe_mean_terms_2d(terms_30_vnmc)[1].detach()
-            plt.plot(ace_30, markersize=8, label = 'ace_eig_30', marker = "X")
-            plt.plot(vnmc_30, markersize=8, label = 'vnmc_eig_30', marker = "o")
+            # ace_30 = _safe_mean_terms_2d(terms_30_ace)[1].detach()
+            # vnmc_30 = _safe_mean_terms_2d(terms_30_vnmc)[1].detach()
+            # plt.plot(ace_30, markersize=8, label = 'ace_eig_30', marker = "X")
+            # plt.plot(vnmc_30, markersize=8, label = 'vnmc_eig_30', marker = "o")
         #     plt.plot(ace_10[0], markersize=8, label = 'ace_eig_10', marker = "2")
         #     plt.plot(vnmc_10[0], markersize=8, label = 'vnmc_eig_10', marker = "1")
             plt.plot(original_result, markersize=8, label = 'ace eig_1000', marker = "*")
-            plt.plot(vnmc_result, markersize=8, color='r', label = 'vnmc_eig_1000', marker = "1")
+            # plt.plot(vnmc_result, markersize=8, color='r', label = 'vnmc_eig_1000', marker = "1")
             # plt.plot(result_01, 'k', label = 'REIG_ACE, eps = 0.1', markersize=8, marker ="2")
             # plt.plot(result_001, 'g', label = 'REIG_ACE, eps =  0.01', markersize=8, marker ="2")
             # plt.plot(result_0001, 'b', label = 'REIG_ACE, eps = 0.001', markersize=8, marker ="2")
@@ -1057,8 +1086,13 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
             # plt.plot(min_result_001, 'g', label = 'REIG_VNMC, eps = 0.01', markersize=8, marker ="o")
             # plt.plot(min_result_0001, 'b', label = 'REIG_VNMC, eps = 0.001', markersize=8, marker ="o")
             # plt.plot(min_result_00001, 'c', label = 'REIG_VNMC, eps =  0.0001', markersize=8, marker ="o")
+            plt.plot(min_result_01, 'k', label = 'REIG_ACE, eps = 0.1', markersize=8, marker ="o")
+            plt.plot(min_result_001, 'g', label = 'REIG_ACE, eps = 0.01', markersize=8, marker ="o")
+            plt.plot(min_result_0001, 'b', label = 'REIG_ACE, eps = 0.001', markersize=8, marker ="o")
+            plt.plot(min_result_00001, 'c', label = 'REIG_ACE, eps =  0.0001', markersize=8, marker ="o")
 
             plt.legend(loc = 'upper right')
+            plt.savefig('reig')
             plt.show()
 
         #     # return result_0001
