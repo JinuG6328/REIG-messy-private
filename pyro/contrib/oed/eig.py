@@ -943,17 +943,17 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
             
             likelihood = sum(trace.nodes[l]["log_prob"] for l in observation_labels).cpu()
 
-            ## 30 samples in posterior
-            terms_30_ace = -marginal_terms[0,:31].cpu().detach().logsumexp(0) + math.log(31)
-            terms_30_vnmc = -marginal_terms[0,1:31].cpu().detach().logsumexp(0) + math.log(30)
-            terms_30_ace += likelihood
-            terms_30_vnmc += likelihood
+            # ## 30 samples in posterior
+            # terms_30_ace = -marginal_terms[0,:31].cpu().detach().logsumexp(0) + math.log(31)
+            # terms_30_vnmc = -marginal_terms[0,1:31].cpu().detach().logsumexp(0) + math.log(30)
+            # terms_30_ace += likelihood
+            # terms_30_vnmc += likelihood
 
-            ## Change the optimization from 30 samples
-            nonnan_30 = (~torch.isnan(terms_30_ace)).sum(0).type_as(terms_30_ace)
-            mean_y = torch.squeeze(terms_30_ace.sum(0)/nonnan_30)
-            nonnan_30_ = (~torch.isnan(terms_30_vnmc)).sum(0).type_as(terms_30_vnmc)
-            mean_y_ = torch.squeeze(terms_30_vnmc.sum(0)/nonnan_30_)
+            # ## Change the optimization from 30 samples
+            # nonnan_30 = (~torch.isnan(terms_30_ace)).sum(0).type_as(terms_30_ace)
+            # mean_y = torch.squeeze(terms_30_ace.sum(0)/nonnan_30)
+            # nonnan_30_ = (~torch.isnan(terms_30_vnmc)).sum(0).type_as(terms_30_vnmc)
+            # mean_y_ = torch.squeeze(terms_30_vnmc.sum(0)/nonnan_30_)
 
             ## ACE calculation
             terms1 = terms.cpu().detach() + likelihood
@@ -1001,32 +1001,33 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
             ## ACE-REIG Lower bound
             min_result_01 =[]
             min_result_01_whole = []
-            for i in range(len(mean_y_[0])):
-                opt_result = lambda_cal_scipy(mean_y_[:,i], 0.1)
+            for i in range(len(mean_y[0])):
+                opt_result = lambda_cal_scipy(mean_y[:,i], 0.1)
                 min_result_01_whole.append(opt_result)
                 min_result_01.append(-opt_result.fun)
             np.save('min_result_01',min_result_01)
             min_result_001 = []
             min_result_001_whole = []
-            for i in range(len(mean_y_[0])):
-                opt_result = lambda_cal_scipy(mean_y_[:,i], 0.01)
+            for i in range(len(mean_y[0])):
+                opt_result = lambda_cal_scipy(mean_y[:,i], 0.01)
                 min_result_001_whole.append(opt_result)
                 min_result_001.append(-opt_result.fun)
             np.save('min_result_001',min_result_001)
             min_result_0001 =[]
             min_result_0001_whole = []
-            for i in range(len(mean_y_[0])):
-                opt_result = lambda_cal_scipy(mean_y_[:,i], 0.001)
+            for i in range(len(mean_y[0])):
+                opt_result = lambda_cal_scipy(mean_y[:,i], 0.001)
                 min_result_0001_whole.append(opt_result)
                 min_result_0001.append(-opt_result.fun)
             np.save('min_result_0001',min_result_0001)
             min_result_00001 =[]
             min_result_00001_whole = []
-            for i in range(len(mean_y_[0])):
-                opt_result = lambda_cal_scipy(mean_y_[:,i], 0.0001)
+            for i in range(len(mean_y[0])):
+                opt_result = lambda_cal_scipy(mean_y[:,i], 0.0001)
                 min_result_00001_whole.append(opt_result)
                 min_result_00001.append(-opt_result.fun)
             np.save('min_result_00001',min_result_00001)
+
             # ## VNMC-REIG Lower bound
             # min_result_01 =[]
             # min_result_01_whole = []
