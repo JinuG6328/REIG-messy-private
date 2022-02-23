@@ -18,7 +18,7 @@ from pyro.contrib.util import iter_plates_to_shape, rexpand, rmv
 
 from pyro.util import is_bad
 import numpy as np
-import matplotlib.pyplot as plt
+#import matplotlib.pyplot as plt
 
 output_dir = "./run_outputs/gradinfo/"
 
@@ -161,7 +161,7 @@ def main(name, num_inner_samples, num_outer_samples, device, num_parallel):
 
     # Train guide
     print("Training")
-    checking = opt_eig_ape_loss(xi, loss, num_samples=(1,20,1,5), num_steps=3000, optim=optimizer, final_num_samples=(20,1000,1,1000))
+    checking = opt_eig_ape_loss(xi, loss, num_samples=(1,20,1,5), num_steps=5000, optim=optimizer, final_num_samples=(10,600,1,500))
     # # Evaluate
     print("Evaluation")
     print("lower", checking[0][1].detach().cpu())
