@@ -482,11 +482,31 @@ class GradientBasedBED(BED):
         # device to run computations on
         self.device = device
 
+        self.init_opt_state = self.optimizer.state_dict()
+        self.init_sched_state = self.scheduler.state_dict()
+
         if LB_type == 'NWJ':
             self.loss_function = lower_bounds.minef_loss
             self.grad_function = lower_bounds.minef_gradients
         else:
             raise NotImplementedError
+
+    def _reset_weights(self, m):
+        """Resets the parameters of model m."""
+        if isinstance(m, nn.Conv2d) or isinstance(m, nn.Linear):
+            m.reset_parameters()
+
+    def _reset_model(self):
+        """Reset the parameters of the current model."""
+        self.model.apply(self._reset_weights)
+
+    def _reset_optimizer(self):
+        """Reset the optimizer to its initial state."""
+        self.optimizer.load_state_dict(self.init_opt_state)
+
+    def _reset_scheduler(self):
+        """Reset the scheduler to its initial state."""
+        self.scheduler.load_state_dict(self.init_sched_state)
 
     def _get_batch(self, x, y, ygrads, method='random'):
 
@@ -703,6 +723,72 @@ class GradientBasedBED(BED):
         self.designs = self.designs.cpu().data.numpy()
         self.grads = self.grads.cpu().data.numpy()
 
+        # return loss_history   
+        return -loss.cpu().detach().numpy()
+
+    def train_psi_(self, d):
+        
+        # put design onto the device
+        d.to(self.device)
+
+        self._reset_model()
+        self._reset_optimizer()
+        self._reset_scheduler()
+        
+        for epoch in tqdm(range(self.n_epoch), leave=True, disable=False):
+            
+            # simulate data in full
+            y_full, ygrads_full = self.simulator(d, self.prior, self.device)
+
+            for b in range(int(self.data_size / self.batch_size)):
+
+                # get batch samples
+                xs, ys, ygrads = self._get_batch(
+                    self.prior, y_full, ygrads_full)
+
+                # compute loss
+                loss = self.loss_function(xs, ys, self.model, self.device)
+
+                # Zero grad the NN optimizer
+                self.optimizer.zero_grad()
+                self.optimizer_design.zero_grad()
+
+                # Back-Propagation
+                loss.backward()
+
+                # Perform opt steps for NN
+                self.optimizer.step()  # NN params
+
+                # save a few things to lists
+                # self.mutual[entry] = -loss.clone().detach()
+
+            # if epoch%100 == 0:
+            #     loss_history.append(-loss.cpu().detach().numpy())
+
+            # # Perform opt steps for Design
+            self.optimizer_design.zero_grad()
+            # d.grad = self.grad_function(
+            #     self.prior, y_full, ygrads_full, self.model, self.device)
+            # self.optimizer_design.step()  # Designs
+
+            # LR scheduler step for psi and designs
+            self.scheduler.step()
+            # self.scheduler_design.step()
+
+            # # Clamp design if beyond boundaries
+            # with torch.no_grad():
+            #     d.clamp_(self.design_bounds[0], self.design_bounds[1])
+
+            # Save designs to list
+            # self.designs[epoch + 1] = d.clone().detach()
+            # self.grads[epoch] = d.grad.clone().detach()
+
+        # Move containers to CPU and convert to Numpy Arrays
+        # self.mutual = self.mutual.cpu().data.numpy()
+        # self.designs = self.designs.cpu().data.numpy()
+        # self.grads = self.grads.cpu().data.numpy()
+        # import pdb
+        # pdb.set_trace()
         # return loss_history   
         return -loss.cpu().detach().numpy()
 

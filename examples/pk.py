@@ -115,7 +115,7 @@ if __name__ == "__main__":
     SEED = 123459
     #DIM = 10
     DATASIZE = 50000
-    N_EPOCHS = 50000 #500 #1000
+    N_EPOCHS = 1 #500 #1000
     # N_STEPS = 50000
     BATCHSIZE = DATASIZE #data_size #1000
     RESET=False
