@@ -772,9 +772,9 @@ class GradientBasedBED(BED):
         # put design onto the device
         # d.to(self.device)
 
-        self._reset_model()
-        self._reset_optimizer()
-        self._reset_scheduler()
+        # self._reset_model()
+        # self._reset_optimizer()
+        # self._reset_scheduler()
         
         for epoch in tqdm(range(self.n_epoch), leave=False, disable=False):
             # simulate data in full
