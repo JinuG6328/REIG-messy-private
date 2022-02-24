@@ -117,7 +117,7 @@ if __name__ == "__main__":
     y_size = 10
     SEED = 123459
     #DIM = 10
-    DATASIZE = 50000
+    DATASIZE = 30000
     N_EPOCHS = 30000 #500 #1000
     # N_STEPS = 50000
     BATCHSIZE = DATASIZE #data_size #1000
@@ -213,16 +213,18 @@ if __name__ == "__main__":
         d.to(device)
         bed_sgd.train_psi(d)
         eig_list.append(bed_sgd.mutual[-1])
-        # # pdb.set_trace()
-        # reig_list_01.append(bed_sgd.evaluate(d, y_size,eps=0.1))
-        # reig_list_001.append(bed_sgd.evaluate(d, y_size,eps=0.01))
-        # reig_list_0001.append(bed_sgd.evaluate(d, y_size,eps=0.001))
+        # import pdb
+        # pdb.set_trace()
+        reig_list_01.append(bed_sgd.evaluate(d, y_size,eps=0.1))
+        reig_list_001.append(bed_sgd.evaluate(d, y_size,eps=0.01))
+        reig_list_0001.append(bed_sgd.evaluate(d, y_size,eps=0.001))
 
     np.save('eig_list_pk.npy', eig_list)
-    # np.save('d_list.npy', d_list)
-    # np.save('reig_list_01', reig_list_01)
-    # np.save('reig_list_001',reig_list_001)
-    # np.save('reig_list_0001', reig_list_0001)
+    np.save('d_list_pk.npy', d_list)
+    np.save('reig_list_01_pk', reig_list_01)
+    np.save('reig_list_001_pk',reig_list_001)
+    np.save('reig_list_0001_pk', reig_list_0001)
+
     # import pdb
     # pdb.set_trace()
     # plt.plot(d_list, eig_list, label = 'EIG')
