@@ -169,8 +169,8 @@ if __name__ == "__main__":
     # marg = torch.cat(marg,-1).numpy()
     # pr = torch.cat(pr,-1).numpy()
     # y = torch.cat(y,-1).numpy()
-    import pdb
-    pdb.set_trace()
+    # import pdb
+    # pdb.set_trace()
     np.save('eig_list_pref_50000', eig_list)
     # np.save('d_list.npy', d_list)
     # np.save('joint', joint)
