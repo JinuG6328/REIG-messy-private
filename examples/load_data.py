@@ -97,8 +97,7 @@ if __name__ == "__main__":
 
     prior = np.load('../prior_ab_test.npy')[:DATASIZE]
     # check = np.load('../obs_ab_test.npy')
-    # import pdb
-    # pdb.set_trace()
+
     d = torch.tensor(initial_d, dtype = torch.float, device = device, requires_grad = False)
     X = torch.tensor(prior, dtype = torch.float, device = device, requires_grad = False)
 
