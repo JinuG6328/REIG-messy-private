@@ -84,8 +84,8 @@ def seed_torch(seed=2022):
     torch.backends.cudnn.deterministic = True
 
 # ----- SPECIFY CUDA DEVICE ---- #
-device = 'cpu'
-# device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+# device = 'cpu'
+device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     
 if __name__ == "__main__":
     
@@ -162,8 +162,8 @@ if __name__ == "__main__":
     prior = np.hstack((param_0, param_1, param_2)) # compute log(theta)
     prior = np.exp(prior) # compute theta
     prior = prior.repeat(y_size,0)
-    import pdb
-    pdb.set_trace()
+    # import pdb
+    # pdb.set_trace()
     d = torch.tensor(initial_d, dtype = torch.float, device = device, requires_grad = False)
     X = torch.tensor(prior, dtype = torch.float, device = device, requires_grad = False)
     # d.to(device)
