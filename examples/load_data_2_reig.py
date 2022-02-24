@@ -33,7 +33,7 @@ def simulator_load(index, prior, device):
     length = prior.shape[0]
     # import pdb
     # pdb.set_trace()
-    ys = np.load('../obs_preference_reig.npy').reshape(10000,20)[:length,index]
+    ys = np.load('../obs_preference_reig.npy')[:,index]
     ys_grad = ys
     return ys, ys_grad
 
@@ -97,7 +97,9 @@ if __name__ == "__main__":
 
     # ----- Sample parameters and generate data ----- #
 
-    prior = np.load('../prior_preference_reig.npy')[:DATASIZE]
+    prior = np.load('../prior_preference_reig.npy')
+    # import pdb
+    # pdb.set_trace()
     # check = np.load('../obs_preference_reig.npy')
     # import pdb
     # pdb.set_trace()
