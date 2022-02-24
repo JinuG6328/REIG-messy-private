@@ -225,7 +225,7 @@ CASES = [
             (ace,
              {"num_samples": [1, 10, 1, 2], "num_steps": 1400, "final_num_samples": [1, 5000, 1, 500],
               "guide": (LinearModelPosteriorGuide, {"regressor_init": -3.,
-                                                    "scale_tril_init": torch.tensor([[10., 0.], [0., 1]])}),
+                                                    "scale_tril_init": torch.tensor([[10., 0.], [0., 1/.55]])}),
               "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),    
             (vnmc,
              {"num_samples": [1, 10, 1, 2], "num_steps": 1400, "final_num_samples": [20, 100, 1, 30],

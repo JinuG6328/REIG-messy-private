@@ -177,8 +177,12 @@ def sigmoid_location_model(loc_mean, loc_sd, multiplier, observation_sd, loc_lab
             for plate in iter_plates_to_shape(batch_shape_):
                 stack.enter_context(plate)
 
+            ## here
+            eps = 0.2
+            # loc_mean += math.sqrt(eps*2)*20
+            loc_mean_ = loc_mean - math.sqrt(eps*2)*20
             loc_shape = batch_shape_ + (design.shape[-1],)
-            loc = pyro.sample(loc_label, dist.Normal(loc_mean.expand(loc_shape),
+            loc = pyro.sample(loc_label, dist.Normal(loc_mean_.expand(loc_shape),
                                                      loc_sd.expand(loc_shape)).to_event(1))
             
             mean = rvv(design, multiplier) - loc
@@ -187,11 +191,7 @@ def sigmoid_location_model(loc_mean, loc_sd, multiplier, observation_sd, loc_lab
                 sd = observation_sd * torch.sqrt(1. + torch.abs(rvv(design, multiplier)))
             else:
                 sd = observation_sd
-
-            ## here
-            # eps = 10*math.log(10)
-            # mean += math.sqrt(eps*2)*sd
-            
+        
             emission_dist = dist.CensoredSigmoidNormal(mean, sd, 1 - epsilon, epsilon, validate_args=False).to_event(1)
             y = pyro.sample(observation_label, emission_dist)
             return y
@@ -199,7 +199,6 @@ def sigmoid_location_model(loc_mean, loc_sd, multiplier, observation_sd, loc_lab
     model.w_sizes = {loc_label: 1}
     model.observation_label = observation_label
     return model
-
 # kl(p,q) = log s_2/s_1  + (s_1^2 + (mu1-mu2)^2) / (2 s_2^2)  - 1 / 2 = eps
 
 
@@ -406,10 +405,11 @@ def bayesian_linear_model(design, w_means={}, w_sqrtlambdas={}, re_group_sizes={
         w = broadcast_cat(w)
         # import pdb
         # pdb.set_trace()
-        eps = 10
+        eps = 0.1
         # import pdb
         # pdb.set_trace()
-        w[...,1] += math.sqrt(eps*2)/1.82#math.sqrt(10*10 + 1.82*1.82)
+        # w[...,1] += math.sqrt(eps*2)/1.82#math.sqrt(10*10 + 1.82*1.82)
+        w[...,0] += math.sqrt(eps*2)*10#math.sqrt(10*10 + 1.82*1.82)
         # w[...,0] -= math.sqrt(eps*2)/1.82#math.sqrt(10*10 + 1.82*1.82)
 # tensor([1.7610, 4.0194, 4.2750, 4.4413, 4.5179, 4.5834, 4.5029, 4.4614, 4.3539,
 #         4.1101, 3.4440])
