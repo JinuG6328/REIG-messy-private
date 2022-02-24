@@ -111,8 +111,8 @@ if __name__ == "__main__":
 
     #dim1, dim2 = prior.reshape(-1, 1).shape[-1], zs[0].reshape(-1,1).shape[-1]+1
     dim1, dim2 = prior.shape[-1], DIM
-    import pdb
-    pdb.set_trace()
+    # import pdb
+    # pdb.set_trace()
     # define model
     # model = minebed.Net(var1_dim=dim1, var2_dim=dim2, L=1, H=H)
     model = mn.FullyConnected(var1_dim=dim1, var2_dim=dim2, L=1, H=H)
@@ -155,6 +155,8 @@ if __name__ == "__main__":
     checking = []
     for i in d_list:
         print(i)
+        # import pdb
+        # pdb.set_trace()
         # d = torch.tensor(i.reshape(-1,1), dtype=torch.float, device=device, requires_grad=False)
         # # import pdb
         # # pdb.set_trace()
@@ -169,9 +171,9 @@ if __name__ == "__main__":
         # marg.append(asdf[2].cpu().detach())
         # eig_list.append(bed_sgd.mutual[-1])
         # # pdb.set_trace()
-        reig_list_01.append(bed_sgd.evaluate(d, y_size,eps=0.1))
-        reig_list_001.append(bed_sgd.evaluate(d, y_size,eps=0.01))
-        reig_list_0001.append(bed_sgd.evaluate(d, y_size,eps=0.001))
+        reig_list_01.append(bed_sgd.evaluate(i, y_size,eps=0.1))
+        reig_list_001.append(bed_sgd.evaluate(i, y_size,eps=0.01))
+        reig_list_0001.append(bed_sgd.evaluate(i, y_size,eps=0.001))
         # checking.append(bed_sgd.designs[:,0,0])
     # import pdb
     # pdb.set_trace()

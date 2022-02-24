@@ -77,7 +77,7 @@ def rminef_loss(x_sample, y_sample, model, device, y_size, eps=0.1):
     terms = pred_joint_ey - pred_marg_ey
     # import pdb
     # pdb.set_trace()
-    opt_result = lambda_cal_max_scipy(terms.detach(), eps)
+    opt_result = lambda_cal_max_scipy(terms.cpu().detach(), eps)
     mi_ma = torch.mean(pred_joint) - torch.mean(
         torch.exp(pred_marg) / Z + torch.log(Z) - 1)
     mi_ma = torch.mean(pred_joint) - torch.mean(
