@@ -73,8 +73,8 @@ if __name__ == "__main__":
     # ------ SET HYPERPARAMS ----- #
 
     SEED = 123459
-    DATASIZE = 10000
-    N_EPOCHS = 10000 #500 #1000
+    DATASIZE = 30000
+    N_EPOCHS = 30000 #500 #1000
     # N_STEPS = 50000
     BATCHSIZE = DATASIZE #data_size #1000
     RESET=True
@@ -173,7 +173,7 @@ if __name__ == "__main__":
     # y = torch.cat(y,-1).numpy()
     # import pdb
     # pdb.set_trace()
-    np.save('eig_list.npy', eig_list)
+    np.save('eig_list_ab.npy', eig_list)
     # np.save('d_list.npy', d_list)
     # np.save('joint', joint)
     # np.save('marg', marg)
