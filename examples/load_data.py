@@ -29,45 +29,10 @@ import matplotlib.pyplot as plt
 
 # ------ FUNCTIONS AND CLASSES ------ #
 
-def simulator_pharma(d, prior, device):
-    # import pdb
-    # pdb.set_trace()
-    # constants
-    D = 400.
-    sig_prop = np.sqrt(0.01)
-    sig_add = np.sqrt(0.1)
-    
-    # reshape priors
-    ka, ke, V = prior[:,0].reshape(-1, 1), prior[:,1].reshape(-1, 1), prior[:,2].reshape(-1, 1)
-    
-    # sample data
-    ys = list()
-    ys_grad = list()
-
-    # import pdb
-    # pdb.set_trace()
-    for di in d:
-        
-        # sample noise data
-        # eps_1 = np.random.normal(0, sig_prop, prior.shape[0]).reshape(-1, 1)
-        # eps_2 = np.random.normal(0, sig_add, prior.shape[0]).reshape(-1, 1)
-        eps_1 = torch.empty(prior.shape[0], device = device, dtype = torch.float).normal_(0, sig_prop).reshape(-1,1)
-        eps_2 = torch.empty(prior.shape[0], device = device, dtype = torch.float).normal_(0, sig_add).reshape(-1,1)
-  
-    
-        # sample data
-        ysi = (D / V) * (ka / (ka - ke)) * (torch.exp(-ke*di) - torch.exp(-ka*di)) * (1 + eps_1) + eps_2
-        ys.append(ysi)
-    
-        # sample gradients
-        ysi_grad = (D / V) * (ka / (ka - ke)) * (ka*torch.exp(-ka*di) - ke*torch.exp(-ke*di)) * (1 + eps_1)
-        ys_grad.append(ysi_grad)
-    
-    # ys = np.array(ys).T[0]
-    ys = torch.cat(ys, 1)
-    ys_grad = torch.cat(ys_grad,1)
-    # ys_grad = np.array(ys_grad).T[0]
-    
+def simulator_load(index, prior, device):
+    length = prior.shape[0]
+    ys = np.load('../obs_ab_test.npy')[:length,index]
+    ys_grad = ys
     return ys, ys_grad
 
 
@@ -85,13 +50,13 @@ def seed_torch(seed=2022):
 # device = 'cpu'
 device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 progress_bar_refresh_rate=0
-    
+
 if __name__ == "__main__":
     
     # ------ FILE INPUT ---------- #
     
     inputs = sys.argv[1:]
-    DIM = 1
+    DIM = 10
     LAMBDA = 1e-3
     H = 10
 
@@ -108,8 +73,8 @@ if __name__ == "__main__":
     # ------ SET HYPERPARAMS ----- #
 
     SEED = 123459
-    DATASIZE = 50000
-    N_EPOCHS = 30000 #500 #1000
+    DATASIZE = 10000
+    N_EPOCHS = 10000 #500 #1000
     # N_STEPS = 50000
     BATCHSIZE = DATASIZE #data_size #1000
     RESET=True
@@ -130,15 +95,10 @@ if __name__ == "__main__":
 
     # ----- Sample parameters and generate data ----- #
 
-    # Get regular prior samples
-    sig = np.sqrt(0.05)
-    m0, m1, m2 = np.log(1), np.log(0.1), np.log(20)
-    param_0 = np.random.normal(m0, sig, DATASIZE).reshape(-1,1) # ka
-    param_1 = np.random.normal(m1, sig, DATASIZE).reshape(-1,1) # ke
-    param_2 = np.random.normal(m2, sig, DATASIZE).reshape(-1,1) # V
-    prior = np.hstack((param_0, param_1, param_2)) # compute log(theta)
-    prior = np.exp(prior) # compute theta
-
+    prior = np.load('../prior_ab_test.npy')[:DATASIZE]
+    # check = np.load('../obs_ab_test.npy')
+    # import pdb
+    # pdb.set_trace()
     d = torch.tensor(initial_d, dtype = torch.float, device = device, requires_grad = False)
     X = torch.tensor(prior, dtype = torch.float, device = device, requires_grad = False)
 
@@ -161,14 +121,14 @@ if __name__ == "__main__":
     lr_lmbda = LAMBDA
     lrd_lmbda = LAMBDA
 
-
     bed_sgd = bed.GradientBasedBED(
     model=model, optimizer=optimizer_psi, optimizer_design=optimizer_design,
     scheduler=scheduler_psi, scheduler_design=scheduler_design,
-    simulator=simulator_pharma, prior=X, n_epoch=N_EPOCHS,
+    simulator=simulator_load, prior=X, n_epoch=N_EPOCHS,
     batch_size=BATCHSIZE, design_bounds=domain, device=device, LB_type='NWJ')
 
-    d_list = np.arange(1,24,1,dtype=int)
+    d_list = np.arange(0,11,1,dtype=int)
+    # d_list = np.arange(1,24,1,dtype=int)
     # import pdb
     # pdb.set_trace()
     # d_list = np.array([0.551])
@@ -187,11 +147,11 @@ if __name__ == "__main__":
     checking = []
     for i in d_list:
         print(i)
-        d = torch.tensor(i.reshape(-1,1), dtype=torch.float, device=device, requires_grad=False)
-        # import pdb
-        # pdb.set_trace()
-        d.to(device)
-        eig_list.append(bed_sgd.train_psi(d))
+        # d = torch.tensor(i.reshape(-1,1), dtype=torch.float, device=device, requires_grad=False)
+        # # import pdb
+        # # pdb.set_trace()
+        # d.to(device)
+        eig_list.append(bed_sgd.train_psi_(i))
         # import pdb    
         # pdb.set_trace()
         # asdf = bed_sgd.get_sample(d)
@@ -211,8 +171,8 @@ if __name__ == "__main__":
     # marg = torch.cat(marg,-1).numpy()
     # pr = torch.cat(pr,-1).numpy()
     # y = torch.cat(y,-1).numpy()
-    #import pdb
-    #pdb.set_trace()
+    # import pdb
+    # pdb.set_trace()
     np.save('eig_list.npy', eig_list)
     # np.save('d_list.npy', d_list)
     # np.save('joint', joint)

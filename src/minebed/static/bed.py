@@ -481,7 +481,7 @@ class GradientBasedBED(BED):
 
         # device to run computations on
         self.device = device
-
+        self.prior = torch.tensor(self.prior)
         self.init_opt_state = self.optimizer.state_dict()
         self.init_sched_state = self.scheduler.state_dict()
 
@@ -571,8 +571,7 @@ class GradientBasedBED(BED):
 
             # simulate data in full
             y_full, ygrads_full = self.simulator(d, self.prior, self.device)
-            # import pdb
-            # pdb.set_trace()
+
             for b in range(int(self.data_size / self.batch_size)):
 
                 # get batch samples
@@ -726,25 +725,25 @@ class GradientBasedBED(BED):
         # return loss_history   
         return -loss.cpu().detach().numpy()
 
-    def train_psi_(self, d):
+    def train_psi_(self, index):
         
         # put design onto the device
-        d.to(self.device)
+        # d.to(self.device)
 
         self._reset_model()
         self._reset_optimizer()
         self._reset_scheduler()
         
         for epoch in tqdm(range(self.n_epoch), leave=False, disable=False):
-            
             # simulate data in full
-            y_full, ygrads_full = self.simulator(d, self.prior, self.device)
-
+            y_full, ygrads_full = self.simulator(index, self.prior, self.device)
+            y_full = torch.tensor(y_full,device= self.device)
+            
             for b in range(int(self.data_size / self.batch_size)):
 
                 # get batch samples
                 xs, ys, ygrads = self._get_batch(
-                    self.prior, y_full, ygrads_full)
+                    self.prior[:,index], y_full, ygrads_full)
 
                 # compute loss
                 loss = self.loss_function(xs, ys, self.model, self.device)
@@ -759,37 +758,13 @@ class GradientBasedBED(BED):
                 # Perform opt steps for NN
                 self.optimizer.step()  # NN params
 
-                # save a few things to lists
-                # self.mutual[entry] = -loss.clone().detach()
-
-            # if epoch%100 == 0:
-            #     loss_history.append(-loss.cpu().detach().numpy())
-
             # # Perform opt steps for Design
             self.optimizer_design.zero_grad()
-            # d.grad = self.grad_function(
-            #     self.prior, y_full, ygrads_full, self.model, self.device)
-            # self.optimizer_design.step()  # Designs
 
             # LR scheduler step for psi and designs
             self.scheduler.step()
             # self.scheduler_design.step()
 
-            # # Clamp design if beyond boundaries
-            # with torch.no_grad():
-            #     d.clamp_(self.design_bounds[0], self.design_bounds[1])
-
-            # Save designs to list
-            # self.designs[epoch + 1] = d.clone().detach()
-            # self.grads[epoch] = d.grad.clone().detach()
-
-        # Move containers to CPU and convert to Numpy Arrays
-        # self.mutual = self.mutual.cpu().data.numpy()
-        # self.designs = self.designs.cpu().data.numpy()
-        # self.grads = self.grads.cpu().data.numpy()
-        # import pdb
-        # pdb.set_trace()
-        # return loss_history   
         return -loss.cpu().detach().numpy()
 
     def save(self, filename, extra_data={}):
