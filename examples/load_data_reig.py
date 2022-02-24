@@ -37,7 +37,7 @@ def simulator_load(index, prior, device):
     ys = ys.reshape(10000,11,10)
     # import pdb
     # pdb.set_trace()
-    ys = ys[:,index,:]
+    ys = ys[:,index]
     ys_grad = ys
     return ys, ys_grad
 
@@ -80,7 +80,7 @@ if __name__ == "__main__":
 
     SEED = 123459
     DATASIZE = 10000
-    N_EPOCHS = 30000 #500 #1000
+    N_EPOCHS = 30 #500 #1000
     # N_STEPS = 50000
     BATCHSIZE = DATASIZE #data_size #1000
     RESET=True
@@ -102,9 +102,12 @@ if __name__ == "__main__":
     # ----- Sample parameters and generate data ----- #
     # import pdb
     # pdb.set_trace()
-    prior = np.load('../prior_ab_test_reig.npy')[0]
-    prior = prior.repeat(10,0)
-    # check = np.load('../obs_ab_test.npy')
+    prior = np.load('../prior_ab_test_reig.npy')
+    prior = prior.reshape(10000,11,2)
+    # import pdb
+    # pdb.set_trace()
+    # prior = prior.repeat(10,0)
+    # check = np.load('../obs_ab_test_reig.npy')
 
     d = torch.tensor(initial_d, dtype = torch.float, device = device, requires_grad = False)
     X = torch.tensor(prior, dtype = torch.float, device = device, requires_grad = False)
