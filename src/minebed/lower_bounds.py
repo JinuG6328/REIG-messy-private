@@ -65,7 +65,7 @@ def rminef_loss(x_sample, y_sample, model, device, y_size, eps=0.1):
     # Get predictions from network
     pred_joint = model(x_sample, y_sample)
     pred_marg = model(x_sample, y_shuffle)
-
+    
     pred_marg_ = pred_marg.reshape(int(y_size),int(len(x_sample)/y_size),1).detach()
     pred_marg_ey = torch.mean(torch.exp(pred_marg_-1),0)
     pred_joint_ = pred_joint.reshape(int(y_size),int(len(x_sample)/y_size),1).detach()
