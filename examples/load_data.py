@@ -84,6 +84,7 @@ def seed_torch(seed=2022):
 # ----- SPECIFY CUDA DEVICE ---- #
 # device = 'cpu'
 device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+progress_bar_refresh_rate=0
     
 if __name__ == "__main__":
     
@@ -190,7 +191,7 @@ if __name__ == "__main__":
         # import pdb
         # pdb.set_trace()
         d.to(device)
-        eig_list.append(bed_sgd.train_psi_(d))
+        eig_list.append(bed_sgd.train_psi(d))
         # import pdb    
         # pdb.set_trace()
         # asdf = bed_sgd.get_sample(d)

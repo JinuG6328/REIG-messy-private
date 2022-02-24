@@ -567,7 +567,7 @@ class GradientBasedBED(BED):
             dtype=torch.float, device=self.device)
         entry = 0
 
-        for epoch in tqdm(range(self.n_epoch), leave=True, disable=False):
+        for epoch in tqdm(range(self.n_epoch), leave=False, disable=False):
 
             # simulate data in full
             y_full, ygrads_full = self.simulator(d, self.prior, self.device)
@@ -657,7 +657,7 @@ class GradientBasedBED(BED):
 
         loss_history = []
 
-        for epoch in tqdm(range(self.n_epoch), leave=True, disable=False):
+        for epoch in tqdm(range(self.n_epoch), leave=False, disable=False):
 
             # simulate data in full
             y_full, ygrads_full = self.simulator(d, self.prior, self.device)
@@ -735,7 +735,7 @@ class GradientBasedBED(BED):
         self._reset_optimizer()
         self._reset_scheduler()
         
-        for epoch in tqdm(range(self.n_epoch), leave=True, disable=False):
+        for epoch in tqdm(range(self.n_epoch), leave=False, disable=False):
             
             # simulate data in full
             y_full, ygrads_full = self.simulator(d, self.prior, self.device)
