@@ -10,5 +10,5 @@ cd ~/testflight_home/minebed_exp/examples
 
 module load anaconda3/2021.05
 conda activate minebed1
-python pk_model_10000.py
+python pk_model_20000.py
 
