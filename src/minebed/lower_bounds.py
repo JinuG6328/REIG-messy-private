@@ -77,14 +77,15 @@ def rminef_loss(x_sample, y_sample, model, device, y_size, eps=0.1):
     terms = pred_joint_ey - pred_marg_ey
     # import pdb
     # pdb.set_trace()
-    opt_result = lambda_cal_scipy(terms.detach(), eps)
+    opt_result = lambda_cal_max_scipy(terms.detach(), eps)
     mi_ma = torch.mean(pred_joint) - torch.mean(
         torch.exp(pred_marg) / Z + torch.log(Z) - 1)
     mi_ma = torch.mean(pred_joint) - torch.mean(
         torch.exp(pred_marg-1))
     # import pdb
     # pdb.set_trace()
-    return -opt_result.fun
+    return opt_result.fun
+    # return -opt_result.fun # for minimization
 
     # # mi_ma = 
     # mi_ma = torch.mean(pred_joint) - torch.mean(
@@ -97,6 +98,17 @@ def rminef_loss(x_sample, y_sample, model, device, y_size, eps=0.1):
 
 def lambda_cal_scipy(intmed, epsilon, max_bounds = 1e10):
     intmed = -intmed.numpy()
+    max_intmed = max(intmed)
+    intmed= intmed - max_intmed
+    def lambda_scipy_curry(lam):
+        return lam* epsilon + lam*np.log(np.sum(np.exp(intmed/lam))/len(intmed)) + max_intmed
+    lam = np.array(1.4)
+    bnds = ((1e-32,max_bounds),)
+    result = minimize(lambda_scipy_curry, lam, method='Nelder-Mead', bounds=bnds)
+    return result 
+
+def lambda_cal_max_scipy(intmed, epsilon, max_bounds = 1e10):
+    intmed = intmed.numpy()
     max_intmed = max(intmed)
     intmed= intmed - max_intmed
     def lambda_scipy_curry(lam):
