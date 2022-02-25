@@ -84,8 +84,8 @@ def seed_torch(seed=2022):
     torch.backends.cudnn.deterministic = True
 
 # ----- SPECIFY CUDA DEVICE ---- #
-device = 'cpu'
-# device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+# device = 'cpu'
+device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     
 if __name__ == "__main__":
     
@@ -117,7 +117,7 @@ if __name__ == "__main__":
     y_size = 10
     SEED = 123459
     #DIM = 10
-    DATASIZE = 30000
+    DATASIZE = 20000
     N_EPOCHS = 30000 #500 #1000
     # N_STEPS = 50000
     BATCHSIZE = DATASIZE #data_size #1000
@@ -142,7 +142,8 @@ if __name__ == "__main__":
 
     # Get regular prior samples
     sig = np.sqrt(0.05)
-    m0, m1, m2 = np.log(1), np.log(0.1), np.log(20)
+    # m0, m1, m2 = np.log(1), np.log(0.1), np.log(20)
+    m0, m1, m2 = 0.1, np.log(0.1), np.log(20)
     param_0 = np.random.normal(m0, sig, int(DATASIZE/y_size)).reshape(-1,1) # ka
     param_1 = list()
     fill = 0

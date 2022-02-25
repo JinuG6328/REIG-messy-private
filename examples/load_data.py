@@ -172,7 +172,7 @@ if __name__ == "__main__":
     # y = torch.cat(y,-1).numpy()
     # import pdb
     # pdb.set_trace()
-    np.save('eig_list_ab.npy', eig_list)
+    np.save('eig_list_ab_30000.npy', eig_list)
     # np.save('d_list.npy', d_list)
     # np.save('joint', joint)
     # np.save('marg', marg)

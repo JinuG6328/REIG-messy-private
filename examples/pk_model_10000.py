@@ -142,7 +142,8 @@ if __name__ == "__main__":
 
     # Get regular prior samples
     sig = np.sqrt(0.05)
-    m0, m1, m2 = np.log(1), np.log(0.1), np.log(20)
+    m0, m1, m2 = 0.1, np.log(0.1), np.log(20)
+    # m0, m1, m2 = np.log(1), np.log(0.1), np.log(20)
     param_0 = np.random.normal(m0, sig, int(DATASIZE/y_size)).reshape(-1,1) # ka
     param_1 = list()
     fill = 0
