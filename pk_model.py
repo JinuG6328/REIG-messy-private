@@ -101,8 +101,6 @@ def make_pk_model(w_loc, w_scale, obs_sd_add, obs_sd_mult, xi_init, observation_
     def pk_model(design_prototype):
         design = xi_init.expand(design_prototype.shape)
 
-        # import pdb
-        # pdb.set_trace()
         batch_shape = design.shape[:-1]
         batch_shape_ = batch_shape[1:]
         D = 400.
@@ -110,15 +108,11 @@ def make_pk_model(w_loc, w_scale, obs_sd_add, obs_sd_mult, xi_init, observation_
             for plate in iter_plates_to_shape(batch_shape_):
                 stack.enter_context(plate)
             w = pyro.sample("w", dist.LogNormal(w_loc, w_scale).to_event(1))
-            # import pdb
-            # pdb.set_trace()
             new_size = torch.ones(len(w.shape))
             new_size[0] = batch_shape[0]
             new_size = tuple(new_size.int().tolist())
             w = w.repeat(new_size)
             w = w.reshape(batch_shape + w.shape[-1:])
-            # import pdb
-            # pdb.set_trace()
             ka, ke, V = w[...,0], w[...,1], w[...,2]
             design_ = design.squeeze(-1)
 
@@ -134,13 +128,7 @@ def make_pk_model(w_loc, w_scale, obs_sd_add, obs_sd_mult, xi_init, observation_
 
 
 def main(name, num_inner_samples, num_outer_samples, device, num_parallel):
-    torch.cuda.empty_cache()
-    # xi_list = np.arange(1,24,1)
-    # uplist = []
-    # lowlist = []
-    # for i in xi_list:
-    xi = torch.arange(12,24,1).unsqueeze(-1).to(device)
-    # xi = args.xi*torch.ones(1).to(device)
+    xi = args.xi*torch.ones(1).to(device)
 
     print(xi)
     w_prior_loc = torch.tensor([0.1, np.log(0.1), np.log(20)]).float().to(device)
@@ -161,38 +149,7 @@ def main(name, num_inner_samples, num_outer_samples, device, num_parallel):
     # Train guide
     print("Training")
     checking = opt_eig_ape_loss(xi, loss, num_samples=(1,10,1,2), num_steps=1000, optim=optimizer, final_num_samples=(10,100,1,1000))
-    # # Evaluate
-    print("Evaluation")
-    print("lower", checking[0][1].detach().cpu())
-    print("uppper", checking[1][1].detach().cpu())
-    # import pdb
-    # pdb.set_trace()
-    # True_eig = np.array([0.9360, 0.9091, 0.8787, 0.9027, 0.9349, 0.9614, 0.9851, 0.9891, 1.0544, 1.0585, 1.1140, 1.1236, 1.1474, 1.1079, 1.1736, 1.1937, 1.1920, 1.1580, 1.1558, 1.1471, 1.1056, 1.0578, 1.0472])
-    # lower_loss = _ace_eig_loss(model, guide, num_inner_samples, "y", targets)  # isn't that an annoying API difference?
-    # # upper_loss = _vnmc_eig_loss(model, guide, "y", targets)
-    # lower, upper = 0., 0.
-    # max_samples = 9000
-    # n_per_batch = max_samples // num_inner_samples
-    # n_batches = num_inner_samples * num_outer_samples // max_samples
-    # import pdb
-    # pdb.set_trace()
-    # lower,upper = lower_loss(xi, max_samples, evaluation=True).detach().cpu()
-    # import pdb
-    # pdb.set_trace()
-    # # upper = upper_loss(xi, (max_samples, num_inner_samples), evaluation=True)[1].detach().cpu()
-    # print(lower)
-    # print(upper)
-    # # lowlist.append(lower)
-    # # uplist.append(upper)
-    # torch.cuda.empty_cache()
-
-    # for i in range(n_batches):
-    
-    # pdb.set_trace()
-    # plt.plot(lowlist)
-    # plt.plot(uplist)
-
-
+    # Evaluate
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Use ACE/VNMC to evaluate docking designs")
