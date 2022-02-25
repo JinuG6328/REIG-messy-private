@@ -1287,18 +1287,23 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
         terms = -marginal_terms.logsumexp((0,1)) + math.log(M1*M2 + 1)
         if evaluation:
             likelihood = sum(trace.nodes[l]["log_prob"] for l in observation_labels)
-
-            # ## 10 samples in posterior
-            # terms_10_ace = -marginal_terms[0,:11].detach().logsumexp(0) + math.log(11)
-            # terms_10_vnmc = -marginal_terms[0,1:11].detach().logsumexp(0) + math.log(10)
-            # terms_10_ace += likelihood
-            # terms_10_vnmc += likelihood
-            
+        
             ## 30 samples in posterior
             terms_30_ace = -marginal_terms[0,:31].detach().logsumexp(0) + math.log(31)
             terms_30_vnmc = -marginal_terms[0,1:31].detach().logsumexp(0) + math.log(30)
             terms_30_ace += likelihood
             terms_30_vnmc += likelihood
+
+            ## 100 samples in posterior
+            terms_100_ace = -marginal_terms[0,:101].detach().logsumexp(0) + math.log(101)
+            terms_100_vnmc = -marginal_terms[0,1:101].detach().logsumexp(0) + math.log(100)
+            terms_100_ace += likelihood
+            terms_100_vnmc += likelihood
+
+            ace_30 = torch.mean(terms_30_ace, (0,1))
+            vnmc_30 = torch.mean(terms_30_vnmc, (0,1))
+            ace_100 = torch.mean(terms_100_ace, (0,1))
+            vnmc_100 = torch.mean(terms_100_vnmc, (0,1))
 
             ## Change the optimization from 30 samples
             nonnan_30 = (~torch.isnan(terms_30_ace)).sum(0).type_as(terms_30_ace)
@@ -1311,7 +1316,9 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
             terms1 = terms.detach()
             nonnan1 = (~torch.isnan(terms1)).sum(0).type_as(terms1)
             mean_y = torch.squeeze(terms1.sum(0)/nonnan1)
-            true_eig = torch.mean(mean_y,0)
+            # true_eig = torch.mean(mean_y,0)
+            ace_result = torch.mean(terms1, (0,1))
+
 
             import pdb
             pdb.set_trace()
@@ -1319,37 +1326,36 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
             terms2 = -marginal_terms_proposal.detach().logsumexp((0,1)) + math.log(M1*M2) 
             terms2 += likelihood
             terms3 = terms2.detach()
-            # nonnan2 = (~torch.isnan(terms3)).sum(0).type_as(terms3)
-            # mean_y_ = torch.squeeze(terms3.sum(0)/nonnan2)
+            vnmc_result = torch.mean(terms3, (0,1))
 
-        #     ## ACE-REIG Upper bound
-        #     result_01 =[]
-        #     result_01_whole = []
-        #     for i in range(len(mean_y[0])):
-        #         opt_result = lambda_cal_max_scipy(mean_y[:,i], 0.1)
-        #         result_01_whole.append(opt_result)
-        #         result_01.append(opt_result.fun)
+            ## ACE-REIG Upper bound
+            result_01 =[]
+            result_01_whole = []
+            for i in range(len(mean_y[0])):
+                opt_result = lambda_cal_max_scipy(mean_y[:,i], 0.1)
+                result_01_whole.append(opt_result)
+                result_01.append(opt_result.fun)
 
-        #     result_001 = []
-        #     result_001_whole = []
-        #     for i in range(len(mean_y[0])):
-        #         opt_result = lambda_cal_max_scipy(mean_y[:,i], 0.01)
-        #         result_001_whole.append(opt_result)
-        #         result_001.append(opt_result.fun)
+            result_001 = []
+            result_001_whole = []
+            for i in range(len(mean_y[0])):
+                opt_result = lambda_cal_max_scipy(mean_y[:,i], 0.01)
+                result_001_whole.append(opt_result)
+                result_001.append(opt_result.fun)
 
-        #     result_0001 =[]
-        #     result_0001_whole = []
-        #     for i in range(len(mean_y[0])):
-        #         opt_result = lambda_cal_max_scipy(mean_y[:,i], 0.001)
-        #         result_0001_whole.append(opt_result)
-        #         result_0001.append(opt_result.fun)
+            result_0001 =[]
+            result_0001_whole = []
+            for i in range(len(mean_y[0])):
+                opt_result = lambda_cal_max_scipy(mean_y[:,i], 0.001)
+                result_0001_whole.append(opt_result)
+                result_0001.append(opt_result.fun)
 
-        #     result_00001 =[]
-        #     result_00001_whole = []
-        #     for i in range(len(mean_y[0])):
-        #         opt_result = lambda_cal_max_scipy(mean_y[:,i], 0.0001)
-        #         result_00001_whole.append(opt_result)
-        #         result_00001.append(opt_result.fun)
+            result_00001 =[]
+            result_00001_whole = []
+            for i in range(len(mean_y[0])):
+                opt_result = lambda_cal_max_scipy(mean_y[:,i], 0.0001)
+                result_00001_whole.append(opt_result)
+                result_00001.append(opt_result.fun)
 
             ## VNMC-REIG Lower bound
             min_result_01 =[]
@@ -1380,41 +1386,73 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
                 min_result_00001_whole.append(opt_result)
                 min_result_00001.append(-opt_result.fun)
 
+            # import pdb
+            # pdb.set_trace()
+            eig_list_10000 = np.load('eig_list_ab_10000.npy')
+            eig_list_30000 = np.load('eig_list_ab_30000.npy')
+            eig_list_50000 = np.load('eig_list_ab_50000.npy')
 
-        ## 5000,500 sample result
-        # true_eig = torch.tensor([1.7604, 4.0224, 4.2743, 4.4376, 4.5198, 4.5917, 4.5089, 4.4648, 4.3597, 4.1169, 3.4498])
+            reig_list_01 = np.load('reig_list_01_ab.npy')
+            reig_list_001 = np.load('reig_list_001_ab.npy')
+            reig_list_0001 = np.load('reig_list_0001_ab.npy')
 
-            original_result = _safe_mean_terms_2d(terms)[1].detach()
-            vnmc_result = _safe_mean_terms_2d(terms2)[1].detach()
-        # #     true_result = torch.tensor([ 9.4683e-02,  2.0685e-01,  3.8601e-01,  6.6473e-01,  7.2691e-01,
-        # #  3.3955e-01, -2.7518e+00, -1.3657e+01, -5.1344e+01, -2.9789e+02,
-        # # -5.7348e+02, -3.7537e+02, -3.6712e+02, -3.9280e+02, -4.3614e+02,
-        # # -4.9693e+02, -5.5162e+02, -5.9986e+02, -6.4529e+02, -6.8909e+02])
-        #     # import pdb
-        #     # pdb.set_trace()
-        #     ace_10 = _safe_mean_terms_2d(terms_10_ace)[1].detach()
-        #     vnmc_10 = _safe_mean_terms_2d(terms_10_vnmc)[1].detach()
-            ace_30 = _safe_mean_terms_2d(terms_30_ace)[1].detach()
-            vnmc_30 = _safe_mean_terms_2d(terms_30_vnmc)[1].detach()
-            plt.plot(ace_30[0], markersize=8, label = 'ace_eig_30', marker = "X")
-            plt.plot(vnmc_30[0], markersize=8, label = 'vnmc_eig_30', marker = "o")
-        #     plt.plot(ace_10[0], markersize=8, label = 'ace_eig_10', marker = "2")
-        #     plt.plot(vnmc_10[0], markersize=8, label = 'vnmc_eig_10', marker = "1")
-            plt.plot(original_result[0], markersize=8, label = 'true eig', marker = "*")
-        #     plt.plot(vnmc_result[0], markersize=8, color='r', label = 'vnmc_eig_500', marker = "1")
-            # plt.plot(result_01, 'k', label = 'REIG_ACE, eps = 0.1', markersize=8, marker ="2")
-            # plt.plot(result_001, 'g', label = 'REIG_ACE, eps =  0.01', markersize=8, marker ="2")
-            # plt.plot(result_0001, 'b', label = 'REIG_ACE, eps = 0.001', markersize=8, marker ="2")
-            # plt.plot(result_00001, 'c', label = 'REIG_ACE, eps = 0.0001', markersize=8, marker ="2")
-            plt.plot(min_result_01, 'k', label = 'REIG_VNMC, eps = 0.1', markersize=8, marker ="o")
-            plt.plot(min_result_001, 'g', label = 'REIG_VNMC, eps = 0.01', markersize=8, marker ="o")
-            plt.plot(min_result_0001, 'b', label = 'REIG_VNMC, eps = 0.001', markersize=8, marker ="o")
-            plt.plot(min_result_00001, 'c', label = 'REIG_VNMC, eps =  0.0001', markersize=8, marker ="o")
+            color_vnmc = 'green'
+            color_ace = 'brown'
+            color_minebed = 'dodgerblue'
+            fig, ax = plt.subplots(3, 2)
+            True_eig = torch.tensor([[1.7264, 3.9723, 4.2804, 4.4456, 4.3996, 4.6241, 4.6907, 4.5863, 4.3495, 4.0857, 3.4796]])
 
-            plt.legend(loc = 'upper right')
+            ax[1,0].plot(True_eig[0].numpy(), markersize=8, color='k', label = 'True EIG', marker = "o", linewidth=4)
+            ax[1,0].plot(ace_30[0].numpy(), markersize=8, color=color_ace, label = 'ACE_30', marker = "x", linewidth=2, linestyle = 'dotted')
+            ax[1,0].plot(ace_100[0].numpy(), markersize=8, color=color_ace, label = 'ACE_100', marker = "x", linewidth=2, linestyle='dashed')
+            ax[1,0].plot(ace_result[0].numpy(), markersize=8, color=color_ace, label = 'ACE_1000', marker = "x", linewidth=2, linestyle='dashdot')
+
+            ax[0,0].plot(True_eig[0].numpy(), markersize=8, color='k', label = 'True EIG', marker = "o", linewidth=4)
+            ax[0,0].plot(vnmc_30[0].numpy(), markersize=8, color = color_vnmc, label = 'VNMC_30', marker = "o", linewidth=2, linestyle='dotted')
+            ax[0,0].plot(vnmc_100[0].numpy(), markersize=8, color = color_vnmc, label = 'VNMC_100', marker = "o", linewidth=2, linestyle='dashed')
+            ax[0,0].plot(vnmc_result[0].numpy(), markersize=8, color=color_vnmc, label = 'VNMC_1000', marker = "o", linewidth=2, linestyle='dashdot')
+
+            ax[0,0].set_xlabel("Design", fontsize=12)
+            ax[0,0].set_ylabel("EIG estimate", fontsize=25)
+            ax[0,0].legend(loc = 'best', fontsize = 12)
+            ax[1,0].set_xlabel("Design", fontsize=12)
+            ax[1,0].set_ylabel("EIG estimate", fontsize=25)
+            ax[1,0].legend(loc = 'best', fontsize = 12)
+
+            ax[1,1].plot(True_eig[0].numpy(), markersize=8, color='k', label = 'True EIG', marker = "o", linewidth=4)
+            ax[1,1].plot(result_0001, markersize=8, color=color_ace, label = 'REIG_ACE_0.001_max', marker = "x", linewidth=2, linestyle='dashdot')
+            ax[1,1].plot(result_001, markersize=8, color=color_ace, label = 'REIG_ACE_0.01_max', marker = "x", linewidth=2, linestyle='dashed')
+            ax[1,1].plot(result_01, markersize=8, color=color_ace, label = 'REIG_ACE_0.1_max', marker = "x", linewidth=2, linestyle = 'dotted')
+
+            ax[0,1].plot(True_eig[0].numpy(), markersize=8, color='k', label = 'True EIG', marker = "o", linewidth=4)
+            ax[0,1].plot(min_result_0001, markersize=8, color=color_vnmc, label = 'REIG_VNMC_0.001_min', marker = "o", linewidth=2, linestyle='dashdot')
+            ax[0,1].plot(min_result_001, markersize=8, color = color_vnmc, label = 'REIG_VNMC_0.01_min', marker = "o", linewidth=2, linestyle='dashed')
+            ax[0,1].plot(min_result_01, markersize=8, color = color_vnmc, label = 'REIG_VNMC_0.1_min', marker = "o", linewidth=2, linestyle='dotted')
+
+            ax[0,1].set_xlabel("Design", fontsize=12)
+            ax[0,1].set_ylabel("EIG estimate", fontsize=25)
+            ax[0,1].legend(loc = 'best', fontsize = 12)
+            ax[1,1].set_xlabel("Design", fontsize=12)
+            ax[1,1].set_ylabel("EIG estimate", fontsize=25)
+            ax[1,1].legend(loc = 'best', fontsize = 12)
+
+            ax[2,0].plot(True_eig[0].numpy(), markersize=8, color='k', label = 'True EIG', marker = "o", linewidth=4)
+            ax[2,0].plot(eig_list_10000, markersize=8, color=color_minebed, label = 'MINEBED_10000', marker = "x", linewidth=2, linestyle='dashdot')
+            ax[2,0].plot(eig_list_30000, markersize=8, color=color_minebed, label = 'MINEBED_30000', marker = "x", linewidth=2, linestyle='dashed')
+            ax[2,0].plot(eig_list_50000, markersize=8, color=color_minebed, label = 'MINEBED_50000', marker = "x", linewidth=2, linestyle = 'dotted')
+
+            ax[2,1].plot(True_eig[0].numpy(), markersize=8, color='k', label = 'True EIG', marker = "o", linewidth=4)
+            ax[2,1].plot(reig_list_0001, markersize=8, color=color_minebed, label = 'REIG_MINEBED_0.001_max', marker = "o", linewidth=2, linestyle='dashdot')
+            ax[2,1].plot(reig_list_001, markersize=8, color = color_minebed, label = 'REIG_MINEBED_0.01_max', marker = "o", linewidth=2, linestyle='dashed')
+            ax[2,1].plot(reig_list_01, markersize=8, color = color_minebed, label = 'REIG_MINEBED_0.1_max', marker = "o", linewidth=2, linestyle='dotted')
+
+            ax[2,1].set_xlabel("Design", fontsize=12)
+            ax[2,1].set_ylabel("EIG estimate", fontsize=25)
+            ax[2,1].legend(loc = 'best', fontsize = 12)
+            ax[2,0].set_xlabel("Design", fontsize=12)
+            ax[2,0].set_ylabel("EIG estimate", fontsize=25)
+            ax[2,0].legend(loc = 'best', fontsize = 12)
             plt.show()
-
-        #     # return result_0001
             import pdb
             pdb.set_trace()
         #     return _safe_mean_terms_2d(-terms)

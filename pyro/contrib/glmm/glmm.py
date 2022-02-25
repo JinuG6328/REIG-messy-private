@@ -185,6 +185,8 @@ def sigmoid_location_model(loc_mean, loc_sd, multiplier, observation_sd, loc_lab
             loc = pyro.sample(loc_label, dist.Normal(loc_mean_.expand(loc_shape),
                                                      loc_sd.expand(loc_shape)).to_event(1))
             
+            # import pdb
+            # pdb.set_trace()
             mean = rvv(design, multiplier) - loc
 
             if nonuniform_noise:
@@ -416,7 +418,7 @@ def bayesian_linear_model(design, w_means={}, w_sqrtlambdas={}, re_group_sizes={
 # tensor([1.7611, 4.0207, 4.2726, 4.4328, 4.5175, 4.5863, 4.4852, 4.4607, 4.3561,
 #         4.1133, 3.4396])
 
-
+        
         # kl(p,q) = log s_2/s_1  + (s_1^2 + (mu1-mu2)^2) / (2 s_2^2)  - 1 / 2 = eps
         # import pdb
         # pdb.set_trace()
@@ -430,6 +432,8 @@ def bayesian_linear_model(design, w_means={}, w_sqrtlambdas={}, re_group_sizes={
         # import pdb
         # pdb.set_trace()
         # Run the regressor forward conditioned on inputs
+        # import pdb
+        # pdb.set_trace()
         prediction_mean = rmv(design, w)
         if response == "normal":
             # y is an n-vector: hence use .to_event(1)
