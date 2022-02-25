@@ -305,19 +305,11 @@ CASES = [
         "w",
         [   
             # (nmc, {"N1": 130, "N2" : 100, "M": 130}),     
-<<<<<<< HEAD:examples/contrib/oed/reig_estimation_benchmarking.py
             (ace,
              {"num_samples": [1, 10, 1, 2], "num_steps": 1400, "final_num_samples": [10, 100, 1, 1000],
               "guide": (LinearModelPosteriorGuide, {"regressor_init": -3.,
                                                     "scale_tril_init": torch.tensor([[10., 0.], [0., 1/.55]])}),
               "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),    
-=======
-            # (ace,
-            #  {"num_samples": [1, 21, 1, 2], "num_steps": 1400, "final_num_samples": [10, 100, 1, 1000],
-            #   "guide": (LinearModelPosteriorGuide, {"regressor_init": -3.,
-            #                                         "scale_tril_init": torch.tensor([[10., 0.], [0., 1/.55]])}),
-            #   "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),    
->>>>>>> d61f6a0b0264a921b023db5e921cdf811fbc997a:examples/contrib/oed/a_eig_estimation_benchmarking.py
             (vnmc,
              {"num_samples": [1, 10, 1, 2], "num_steps": 1400, "final_num_samples": [20, 100, 1, 30],
               "guide": (LinearModelPosteriorGuide, {"regressor_init": -3.,

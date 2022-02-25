@@ -163,14 +163,6 @@ def sigmoid_location_model(loc_mean, loc_sd, multiplier, observation_sd, loc_lab
             loc_shape = batch_shape_ + (design.shape[-1],)
             loc = pyro.sample(loc_label, dist.Normal(loc_mean_.expand(loc_shape),
                                                      loc_sd.expand(loc_shape)).to_event(1))
-<<<<<<< HEAD
-            
-            # import pdb
-            # pdb.set_trace()
-=======
-            import pdb
-            pdb.set_trace()            
->>>>>>> d61f6a0b0264a921b023db5e921cdf811fbc997a
             mean = rvv(design, multiplier) - loc
 
             if nonuniform_noise:
@@ -390,25 +382,17 @@ def bayesian_linear_model(design, w_means={}, w_sqrtlambdas={}, re_group_sizes={
         w = broadcast_cat(w)
         # import pdb
         # pdb.set_trace()
-<<<<<<< HEAD
         eps = 0.1
         # import pdb
         # pdb.set_trace()
         # w[...,1] += math.sqrt(eps*2)/1.82#math.sqrt(10*10 + 1.82*1.82)
         w[...,0] += math.sqrt(eps*2)*10#math.sqrt(10*10 + 1.82*1.82)
         # w[...,0] -= math.sqrt(eps*2)/1.82#math.sqrt(10*10 + 1.82*1.82)
-# tensor([1.7610, 4.0194, 4.2750, 4.4413, 4.5179, 4.5834, 4.5029, 4.4614, 4.3539,
-#         4.1101, 3.4440])
-# tensor([1.7611, 4.0207, 4.2726, 4.4328, 4.5175, 4.5863, 4.4852, 4.4607, 4.3561,
-#         4.1133, 3.4396])
+        # tensor([1.7610, 4.0194, 4.2750, 4.4413, 4.5179, 4.5834, 4.5029, 4.4614, 4.3539,
+        #         4.1101, 3.4440])
+        # tensor([1.7611, 4.0207, 4.2726, 4.4328, 4.5175, 4.5863, 4.4852, 4.4607, 4.3561,
+        #         4.1133, 3.4396])
 
-        
-=======
-        # eps = 0.1
-        # # import pdb
-        # # pdb.set_trace()
-        # w[...,0] += math.sqrt(eps*2)*10#math.sqrt(10*10 + 1.82*1.82)
->>>>>>> d61f6a0b0264a921b023db5e921cdf811fbc997a
         # kl(p,q) = log s_2/s_1  + (s_1^2 + (mu1-mu2)^2) / (2 s_2^2)  - 1 / 2 = eps
         # import pdb
         # pdb.set_trace()
