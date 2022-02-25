@@ -18,7 +18,7 @@ from pyro.contrib.util import iter_plates_to_shape, rexpand, rmv
 
 from pyro.util import is_bad
 import numpy as np
-import matplotlib.pyplot as plt
+# import matplotlib.pyplot as plt
 
 output_dir = "./run_outputs/gradinfo/"
 
@@ -60,9 +60,8 @@ class PosteriorGuide(nn.Module):
         self.relu = nn.ReLU()
 
     def forward(self, y_dict, design_prototype, observation_labels, target_labels):
-        # intmed = y_dict["y"]
-        # y = (intmed - intmed.mean()) / sqrt(intmed.var())
-        y = y_dict["y"] - .5
+        y = (y_dict["y"] - y_dict["y"].mean()) / torch.sqrt(y_dict["y"].var())
+        # y = y_dict["y"] - .5
         x = self.relu(self.linear1(y))
         x = self.relu(self.linear2(x))
         final = self.output_layer(x)
@@ -144,7 +143,7 @@ def main(name, num_inner_samples, num_outer_samples, device, num_parallel):
     # xi = args.xi*torch.ones(1).to(device)
 
     print(xi)
-    w_prior_loc = torch.tensor([np.log(1), np.log(0.1), np.log(20)]).float().to(device)
+    w_prior_loc = torch.tensor([0.1, np.log(0.1), np.log(20)]).float().to(device)
     w_prior_scale = torch.tensor([0.2236, 0.2236, 0.2236]).to(device)
 
     obs_sd_add = math.sqrt(0.1)
@@ -161,13 +160,14 @@ def main(name, num_inner_samples, num_outer_samples, device, num_parallel):
 
     # Train guide
     print("Training")
-    checking = opt_eig_ape_loss(xi, loss, num_samples=(1,20,1,5), num_steps=3000, optim=optimizer, final_num_samples=(20,1000,1,1000))
+    checking = opt_eig_ape_loss(xi, loss, num_samples=(1,10,1,2), num_steps=10000, optim=optimizer, final_num_samples=(10,100,1,1000))
     # # Evaluate
     print("Evaluation")
     print("lower", checking[0][1].detach().cpu())
     print("uppper", checking[1][1].detach().cpu())
-    import pdb
-    pdb.set_trace()
+    # import pdb
+    # pdb.set_trace()
+    # True_eig = np.array([0.9360, 0.9091, 0.8787, 0.9027, 0.9349, 0.9614, 0.9851, 0.9891, 1.0544, 1.0585, 1.1140, 1.1236, 1.1474, 1.1079, 1.1736, 1.1937, 1.1920, 1.1580, 1.1558, 1.1471, 1.1056, 1.0578, 1.0472])
     # lower_loss = _ace_eig_loss(model, guide, num_inner_samples, "y", targets)  # isn't that an annoying API difference?
     # # upper_loss = _vnmc_eig_loss(model, guide, "y", targets)
     # lower, upper = 0., 0.
