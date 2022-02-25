@@ -516,6 +516,16 @@ class GradientBasedBED(BED):
 
         return x[idx], y[idx], ygrads[idx]
 
+    def evaluate_org(self, d, y_size, eps):
+        d.to(self.device)
+        # import pdb
+        # pdb.set_trace()
+        # simulate data in full
+        y_full, ygrads_full = self.simulator(d, self.prior, self.device)
+        y_full = torch.tensor(y_full, device = self.device)
+        reig =  lower_bounds.rminef_loss(self.prior, y_full, self.model, self.device, y_size, eps)
+        return reig
+
     def evaluate(self,d, y_size, eps):
         # d.to(self.device)
         # import pdb
