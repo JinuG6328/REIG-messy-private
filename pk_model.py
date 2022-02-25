@@ -18,11 +18,7 @@ from pyro.contrib.util import iter_plates_to_shape, rexpand, rmv
 
 from pyro.util import is_bad
 import numpy as np
-<<<<<<< HEAD
-# import matplotlib.pyplot as plt
-=======
-#import matplotlib.pyplot as plt
->>>>>>> 57b9e0a8a895978d963d1c505023dec73a8a9978
+import matplotlib.pyplot as plt
 
 output_dir = "./run_outputs/gradinfo/"
 
@@ -64,8 +60,8 @@ class PosteriorGuide(nn.Module):
         self.relu = nn.ReLU()
 
     def forward(self, y_dict, design_prototype, observation_labels, target_labels):
-        y = (y_dict["y"] - y_dict["y"].mean()) / torch.sqrt(y_dict["y"].var())
-        # y = y_dict["y"] - .5
+        # y = (y_dict["y"] - y_dict["y"].mean()) / torch.sqrt(y_dict["y"].var())
+        y = y_dict["y"] - .5
         x = self.relu(self.linear1(y))
         x = self.relu(self.linear2(x))
         final = self.output_layer(x)
@@ -143,7 +139,7 @@ def main(name, num_inner_samples, num_outer_samples, device, num_parallel):
     # uplist = []
     # lowlist = []
     # for i in xi_list:
-    xi = torch.arange(1,24,1).unsqueeze(-1).to(device)
+    xi = torch.arange(12,24,1).unsqueeze(-1).to(device)
     # xi = args.xi*torch.ones(1).to(device)
 
     print(xi)
@@ -164,7 +160,7 @@ def main(name, num_inner_samples, num_outer_samples, device, num_parallel):
 
     # Train guide
     print("Training")
-    checking = opt_eig_ape_loss(xi, loss, num_samples=(1,10,1,2), num_steps=10000, optim=optimizer, final_num_samples=(10,100,1,1000))
+    checking = opt_eig_ape_loss(xi, loss, num_samples=(1,10,1,2), num_steps=1000, optim=optimizer, final_num_samples=(10,100,1,1000))
     # # Evaluate
     print("Evaluation")
     print("lower", checking[0][1].detach().cpu())
