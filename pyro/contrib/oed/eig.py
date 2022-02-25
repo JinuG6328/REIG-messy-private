@@ -17,6 +17,7 @@ import scipy as sc
 import numpy as np
 import matplotlib.pyplot as plt
 
+from scipy import stats
 __all__ = [
     "laplace_eig",
     "vi_eig",
@@ -192,6 +193,96 @@ def _vi_ape(model, design, observation_labels, target_labels, vi_parameters, is_
 
     return loss
 
+def nmc_eig_light(model, design, observation_labels, target_labels=None,
+            N1=10, N2 = 10, M=10, M_prime=None, independent_priors=False, N_seq=1, robust = False):
+    """
+    N2 = prior
+    N1 = likelihood
+    M = nested prior
+    """
+
+    """
+   Nested Monte Carlo estimate of the expected information
+    gain (EIG). The estimate is, when there are not any random effects,
+
+    .. math::
+
+        \\frac{1}{N}\\sum_{n=1}^N \\log p(y_n | \\theta_n, d) -
+        \\frac{1}{N}\\sum_{n=1}^N \\log \\left(\\frac{1}{M}\\sum_{m=1}^M p(y_n | \\theta_m, d)\\right)
+
+    The estimate is, in the presence of random effects,
+
+    .. math::
+
+        \\frac{1}{N}\\sum_{n=1}^N  \\log \\left(\\frac{1}{M'}\\sum_{m=1}^{M'}
+        p(y_n | \\theta_n, \\widetilde{\\theta}_{nm}, d)\\right)-
+        \\frac{1}{N}\\sum_{n=1}^N \\log \\left(\\frac{1}{M}\\sum_{m=1}^{M}
+        p(y_n | \\theta_m, \\widetilde{\\theta}_{m}, d)\\right)
+
+    The latter form is used when `M_prime != None`.
+
+    :param function model: A pyro model accepting `design` as only argument.
+    :param torch.Tensor design: Tensor representation of design
+    :param list observation_labels: A subset of the sample sites
+        present in `model`. These sites are regarded as future observations
+        and other sites are regarded as latent variables over which a
+        posterior is to be inferred.
+    :param list target_labels: A subset of the sample sites over which the posterior
+        entropy is to be measured.
+    :param int N: Number of outer expectation samples.
+    :param int M: Number of inner expectation samples for `p(y|d)`.
+    :param int M_prime: Number of samples for `p(y | theta, d)` if required.
+    :param bool independent_priors: Only used when `M_prime` is not `None`. Indicates whether the prior distributions
+        for the target variables and the nuisance variables are independent. In this case, it is not necessary to
+        sample the targets conditional on the nuisance variables.
+    :return: EIG estimate
+    :rtype: `torch.Tensor`
+    """
+
+    # import pdb
+    # pdb.set_trace()
+    result = []
+    D=400
+    for i in range(24):
+        design_check = design[0,i]
+        print(design_check)
+        expanded_design = lexpand(design_check, N1, N2) # N1 copies of the likelihood
+        trace = poutine.trace(model).get_trace(expanded_design)
+        trace.compute_log_prob()
+        conditional_lp = sum(trace.nodes[l]["log_prob"] for l in observation_labels)
+        y_dict = {l: lexpand(trace.nodes[l]["value"], 1, M) for l in observation_labels}    
+
+        conditional_model = pyro.condition(model, data=y_dict)
+        reexpanded_design = lexpand(design_check, 1, M, N1, N2)  # sample M theta
+        retrace = poutine.trace(conditional_model).get_trace(reexpanded_design)
+        retrace.compute_log_prob()
+        
+        # design_ = reexpanded_design.squeeze(-1)
+        # ka, ke, V = retrace.nodes['w']['value'][...,0], retrace.nodes['w']['value'][...,1], retrace.nodes['w']['value'][...,2]
+        # ysi = (D / V) * (ka / (ka - ke)) * (torch.exp(-ke*design_check) - torch.exp(-ka*design_check))
+        # sd = torch.sqrt(ysi**2*0.01**2 + 0.1**2)
+        # checking = torch.distributions.Normal(ysi,sd)
+        # checking1 = checking.log_prob(retrace.nodes['y']['value'].squeeze(-1))
+        # marginal_lp = checking1.logsumexp((0,1)) - math.log(M)
+        
+        marginal_lp = sum(retrace.nodes[l]["log_prob"] for l in observation_labels).logsumexp((0,1)) \
+        - math.log(M)
+
+        intmed = conditional_lp - marginal_lp
+        result.append(intmed.unsqueeze(-1))
+    
+
+    import pdb
+    pdb.set_trace()
+    checking = torch.cat(result, dim =-1)
+    result_final = torch.mean(checking, (0,1))
+    plt.plot(result_final)
+    plt.show()
+    # checking = torch.distributions.Normal(ysi,sd)
+    # checking1 = checking.log_prob(retrace.nodes['y']['value'])
+    import pdb
+    pdb.set_trace()
+
 def nmc_eig(model, design, observation_labels, target_labels=None,
             N1=10, N2 = 10, M=10, M_prime=None, independent_priors=False, N_seq=1, robust = False):
     """
@@ -251,15 +342,10 @@ def nmc_eig(model, design, observation_labels, target_labels=None,
         target_labels = [target_labels]
 
     # Take N samples of the model
-    # expanded_design = lexpand(design, N)  # N copies of the model
-    # trace = poutine.trace(model).get_trace(expanded_design)
     expanded_design = lexpand(design, N1, N2) # N1 copies of the likelihood
     trace = poutine.trace(model).get_trace(expanded_design)
     trace.compute_log_prob()
-
-    # trace = poutine.trace(model).get_trace(expanded_design2)
-    trace.compute_log_prob()
-
+    
     if M_prime is not None:
         y_dict = {l: lexpand(trace.nodes[l]["value"], M_prime) for l in observation_labels}
         theta_dict = {l: lexpand(trace.nodes[l]["value"], M_prime) for l in target_labels}
@@ -285,24 +371,26 @@ def nmc_eig(model, design, observation_labels, target_labels=None,
         conditional_lp = sum(trace.nodes[l]["log_prob"] for l in observation_labels)
     
     y_dict = {l: lexpand(trace.nodes[l]["value"], 1, M) for l in observation_labels}
-    # Resample M values of theta and compute conditional probabilities
     conditional_model = pyro.condition(model, data=y_dict)
-    # Using (M, 1) instead of (M, N) - acceptable to re-use thetas between ys because
-    # theta comes before y in graphical model
-    
+
     reexpanded_design = lexpand(design, 1, M, 1, 1)  # sample M theta
     retrace = poutine.trace(conditional_model).get_trace(reexpanded_design)
     retrace.compute_log_prob()
     
+    # marginal_lp = checking_.logsumexp((0,1)) - math.log(M)
     marginal_lp = sum(retrace.nodes[l]["log_prob"] for l in observation_labels).logsumexp((0,1)) \
         - math.log(M)
 
     terms = conditional_lp - marginal_lp
+
     terms1 = terms.detach()
     nonnan = (~torch.isnan(terms)).sum((0,1)).type_as(terms)
     terms[torch.isnan(terms)] = 0.
     original_result = terms.sum((0,1))/nonnan
-
+    # plt.plot(original_result[0])
+    # plt.show()
+    # import pdb
+    # pdb.set_trace()
     nonnan1 = (~torch.isnan(terms1)).sum((0)).type_as(terms1)
     mean_y = torch.squeeze(terms1.sum(0)/nonnan1)
 
@@ -349,6 +437,22 @@ def nmc_eig(model, design, observation_labels, target_labels=None,
     return torch.sum(terms,(0,1))/nonnan
     # return torch.tensor(result_0001)
     # return torch.tensor(result).reshape(1,11)
+
+
+# trace = poutine.trace(model).get_trace(expanded_design2)
+    # trace.compute_log_prob()
+    # import pdb
+    # pdb.set_trace()
+    # D = 400.
+    # design_ = expanded_design.squeeze(-1)
+    # ka1, ke1, V1 = trace.nodes['w']['value'][...,0], trace.nodes['w']['value'][...,1], trace.nodes['w']['value'][...,2]
+    # ysi = (D / V1) * (ka1 / (ka1 - ke1)) * (torch.exp(-ke1*design_) - torch.exp(-ka1*design_))
+    # sd = torch.sqrt(ysi**2*0.01 + 0.1)
+    # for i in range(24):
+    #     checking = torch.distributions.Normal(ysi[...,i],sd[...,i])
+    #     checking1 = checking.log_prob(trace.nodes['y']['value'][...,i,0])
+    #     print(torch.norm(trace.nodes['y']['log_prob'][...,i] - checking1))
+    #     print(torch.max(trace.nodes['y']['log_prob'][...,i] - checking1))
 
 def lambda_cal_scipy(intmed, epsilon, max_bounds = 1e10):
     intmed = -intmed.numpy()
@@ -1249,7 +1353,8 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
         y_dict = {l: lexpand(trace.nodes[l]["value"], M1, M2) for l in observation_labels}
         y_dict_unexp = {l: trace.nodes[l]["value"] for l in observation_labels}
         theta_dict = {l: trace.nodes[l]["value"] for l in target_labels}
-
+        import pdb
+        pdb.set_trace()
         trace.compute_log_prob()
         # prior + likelihood
         marginal_terms_cross = sum(trace.nodes[l]["log_prob"] for l in observation_labels)
@@ -1260,25 +1365,34 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
         reguide_trace = poutine.trace(pyro.condition(guide, data=theta_dict)).get_trace(
             y_dict_unexp, expanded_design, observation_labels, target_labels
         )
+        import pdb
+        pdb.set_trace()
         reguide_trace.compute_log_prob()
-        marginal_terms_cross -= sum(reguide_trace.nodes[l]["log_prob"] for l in target_labels)
+        intmed = sum(reguide_trace.nodes[l]["log_prob"] for l in target_labels)
+        marginal_terms_cross -= torch.sum(intmed,-1)
         
         # Sample M times from q(theta | y, d) for each y
         conditional_guide = pyro.condition(guide, data=y_dict)
+        
         guide_trace = poutine.trace(conditional_guide).get_trace(
             y_dict, reexpanded_design, observation_labels, target_labels)
 
         theta_y_dict = {l: guide_trace.nodes[l]["value"] for l in target_labels}
         theta_y_dict.update(y_dict)
+        if torch.sum(guide_trace.nodes['w']['value']<0):
+            import pdb
+            pdb.set_trace()
         guide_trace.compute_log_prob()
 
         # Re-run that through the model to compute the joint
         modelp = pyro.condition(model, data=theta_y_dict)
+
         model_trace = poutine.trace(modelp).get_trace(reexpanded_design)
         model_trace.compute_log_prob()
 
         # - posterior distribution
-        marginal_terms_proposal = -sum(guide_trace.nodes[l]["log_prob"] for l in target_labels)
+        intmed1 = -sum(guide_trace.nodes[l]["log_prob"] for l in target_labels)
+        marginal_terms_proposal = torch.sum(intmed1, -1)
         # likelihood + # prior
         marginal_terms_proposal += sum(model_trace.nodes[l]["log_prob"] for l in target_labels)
         marginal_terms_proposal += sum(model_trace.nodes[l]["log_prob"] for l in observation_labels)
@@ -1286,7 +1400,10 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
         marginal_terms = torch.cat([lexpand(marginal_terms_cross, 1, 1), marginal_terms_proposal], dim = 1)
         terms = -marginal_terms.logsumexp((0,1)) + math.log(M1*M2 + 1)
         if evaluation:
+            import pdb
+            pdb.set_trace()
             likelihood = sum(trace.nodes[l]["log_prob"] for l in observation_labels)
+<<<<<<< HEAD
         
             ## ACE calculation
             terms += likelihood
@@ -1312,15 +1429,187 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
                 opt_result = lambda_cal_max_scipy(mean_y[:,i], 0.1)
                 result_01_whole.append(opt_result)
                 result_01.append(opt_result.fun)
+=======
+
+            ## ACE calculation
+            terms += likelihood
+            terms1 = terms.detach()
+            # nonnan1 = (~torch.isnan(terms1)).sum(0).type_as(terms1)
+            # mean_y_ = torch.squeeze(terms1.sum(0)/nonnan1)
+            
+            ## VNMC calculation
+            terms2 = -marginal_terms_proposal.detach().logsumexp((0,1)) + math.log(M1*M2) 
+            terms2 += likelihood
+            # nonnan2 = (~torch.isnan(terms1)).sum(0).type_as(terms2)
+            # terms3 = terms2.detach()
+            # mean_y_vnmc = torch.squeeze(terms3.sum(0)/nonnan2)
+
+            # 100 samples in posterior
+            terms_100_ace = -marginal_terms[0,:101].detach().logsumexp(0) + math.log(101)
+            terms_100_vnmc = -marginal_terms[0,1:101].detach().logsumexp(0) + math.log(100)
+            terms_100_ace += likelihood
+            terms_100_vnmc += likelihood
+            
+            ## 30 samples in posterior
+            terms_30_ace = -marginal_terms[0,:31].detach().logsumexp(0) + math.log(31)
+            terms_30_vnmc = -marginal_terms[0,1:31].detach().logsumexp(0) + math.log(30)
+            terms_30_ace += likelihood
+            terms_30_vnmc += likelihood
+
+            ## 10 samples in posterior
+            terms_10_ace = -marginal_terms[0,:11].detach().logsumexp(0) + math.log(11)
+            terms_10_vnmc = -marginal_terms[0,1:11].detach().logsumexp(0) + math.log(10)
+            terms_10_ace += likelihood
+            terms_10_vnmc += likelihood
+
+            nonnan1 = (~torch.isnan(terms_10_ace)).sum(0).type_as(terms_10_ace)
+            nonnan2 = (~torch.isnan(terms_10_vnmc)).sum(0).type_as(terms_10_vnmc)
+            mean_y_ = torch.squeeze(terms_10_ace.sum(0)/nonnan1)
+            mean_y_vnmc = torch.squeeze(terms_10_vnmc.sum(0)/nonnan2)
+
+            # nonnan1 = (~torch.isnan(terms_30_ace)).sum(0).type_as(terms_30_ace)
+            # nonnan2 = (~torch.isnan(terms_30_vnmc)).sum(0).type_as(terms_30_vnmc)
+            # mean_y_ = torch.squeeze(terms_30_ace.sum(0)/nonnan1)
+            # mean_y_vnmc = torch.squeeze(terms_30_vnmc.sum(0)/nonnan2)
+
+
+            ## ACE-REIG Lower bound
+            # result_01 =[]
+            # result_01_whole = []
+            # for i in range(len(mean_y_[0])):
+            #     opt_result = lambda_cal_scipy(mean_y_[:,i], 0.1)
+            #     result_01_whole.append(opt_result)
+            #     result_01.append(-opt_result.fun)
+            
+            # result_001 = []
+            # result_001_whole = []
+            # for i in range(len(mean_y_[0])):
+            #     opt_result = lambda_cal_scipy(mean_y_[:,i], 0.01)
+            #     result_001_whole.append(opt_result)
+            #     result_001.append(-opt_result.fun)
+
+            # result_0001 =[]
+            # result_0001_whole = []
+            # for i in range(len(mean_y_[0])):
+            #     opt_result = lambda_cal_scipy(mean_y_[:,i], 0.001)
+            #     result_0001_whole.append(opt_result)
+            #     result_0001.append(-opt_result.fun)
+            
+            ## ACE-REIG Upper bound  
+            aresult_01 =[]
+            aresult_01_whole = []
+            for i in range(len(mean_y_[0])):
+                opt_result = lambda_cal_max_scipy(mean_y_[:,i], 0.1)
+                aresult_01_whole.append(opt_result)
+                aresult_01.append(opt_result.fun)
+
+            aresult_001 = []
+            aresult_001_whole = []
+            for i in range(len(mean_y_[0])):
+                opt_result = lambda_cal_max_scipy(mean_y_[:,i], 0.01)
+                aresult_001_whole.append(opt_result)
+                aresult_001.append(opt_result.fun)
+
+            aresult_0001 =[]
+            aresult_0001_whole = []
+            for i in range(len(mean_y_[0])):
+                opt_result = lambda_cal_max_scipy(mean_y_[:,i], 0.001)
+                aresult_0001_whole.append(opt_result)
+                aresult_0001.append(opt_result.fun)
+
+>>>>>>> d61f6a0b0264a921b023db5e921cdf811fbc997a
 
             ## VNMC-REIG Lower bound
             min_result_01 =[]
             min_result_01_whole = []
-            for i in range(len(mean_y[0])):
-                opt_result = lambda_cal_scipy(mean_y_[:,i], 0.1)
+            for i in range(len(mean_y_vnmc[0])):
+                opt_result = lambda_cal_scipy(mean_y_vnmc[:,i], 0.1)
                 min_result_01_whole.append(opt_result)
                 min_result_01.append(-opt_result.fun)
 
+<<<<<<< HEAD
+=======
+            min_result_001 = []
+            min_result_001_whole = []
+            for i in range(len(mean_y_vnmc[0])):
+                opt_result = lambda_cal_scipy(mean_y_vnmc[:,i], 0.01)
+                min_result_001_whole.append(opt_result)
+                min_result_001.append(-opt_result.fun)
+
+            min_result_0001 =[]
+            min_result_0001_whole = []
+            for i in range(len(mean_y_vnmc[0])):
+                opt_result = lambda_cal_scipy(mean_y_vnmc[:,i], 0.001)
+                min_result_0001_whole.append(opt_result)
+                min_result_0001.append(-opt_result.fun)
+
+         #    ## A/B test ref
+         #    ## 5000,500 sample result with originaml prior
+         #    true_eig = torch.tensor([1.7668, 4.0302, 4.2808, 4.4461, 4.5261, 4.5947, 4.5135, 4.4697, 4.3643,
+         #     4.1199, 3.4486])
+         #    perturbed_eig = torch.tensor([1.7593, 4.0319, 4.2752, 4.4523, 4.5263, 4.5801, 4.4870, 4.4549, 4.3309,
+         # 4.0958, 3.4268])
+
+            # True_eig = torch.tensor([[1.7308, 4.0252, 4.2819, 4.4811, 4.5368, 4.6070, 4.4755, 4.5393, 4.4076, 4.1519, 3.4439]])
+          #   True_eig = torch.tensor([[ 8.1014e-02,  2.0885e-01,  3.9309e-01,  6.5651e-01,  1.0604e+00,
+          # 1.4124e+00,  1.7497e+00,  1.9017e+00,  1.9256e+00,  1.7144e+00,
+          # 1.1773e+00,  7.7583e-01,  4.0142e-01,  1.7357e-01,  6.9443e-02,
+          # 2.4995e-02,  6.5971e-03,  1.0847e-02, -5.9164e-05,  1.5805e-05]])
+         #    True_eig = torch.tensor([[2.3244, 2.2719, 2.1081, 1.6465, 1.0304, 1.0337, 1.6836, 2.0424, 2.2363,
+         # 2.2740]])
+            original_result = _safe_mean_terms_2d(terms)[1].detach()
+            vnmc_result = _safe_mean_terms_2d(terms2)[1].detach()
+            True_eig = (original_result + vnmc_result) / 2
+            ace_100 = _safe_mean_terms_2d(terms_100_ace)[1].detach()
+            vnmc_100 = _safe_mean_terms_2d(terms_100_vnmc)[1].detach()
+            ace_10 = _safe_mean_terms_2d(terms_10_ace)[1].detach()
+            vnmc_10 = _safe_mean_terms_2d(terms_10_vnmc)[1].detach()
+            ace_30 = _safe_mean_terms_2d(terms_30_ace)[1].detach()
+            vnmc_30 = _safe_mean_terms_2d(terms_30_vnmc)[1].detach()
+
+            color_vnmc = 'green'
+            color_ace = 'brown'
+            fig, ax = plt.subplots(2, 2)
+
+            ax[1,0].plot(True_eig[0].numpy(), markersize=8, color='k', label = 'True EIG', marker = "o", linewidth=4)
+            ax[1,0].plot(ace_10[0].numpy(), markersize=8, color=color_ace, label = 'ACE_10', marker = "x", linewidth=2, linestyle = 'dotted')
+            ax[1,0].plot(ace_100[0].numpy(), markersize=8, color=color_ace, label = 'ACE_100', marker = "x", linewidth=2, linestyle='dashed')
+            ax[1,0].plot(original_result[0].numpy(), markersize=8, color=color_ace, label = 'ACE_1000', marker = "x", linewidth=2, linestyle='dashdot')
+
+            ax[0,0].plot(True_eig[0].numpy(), markersize=8, color='k', label = 'True EIG', marker = "o", linewidth=4)
+            ax[0,0].plot(vnmc_10[0].numpy(), markersize=8, color = color_vnmc, label = 'VNMC_10', marker = "o", linewidth=2, linestyle='dotted')
+            ax[0,0].plot(vnmc_100[0].numpy(), markersize=8, color = color_vnmc, label = 'VNMC_100', marker = "o", linewidth=2, linestyle='dashed')
+            ax[0,0].plot(vnmc_result[0].numpy(), markersize=8, color=color_vnmc, label = 'VNMC_1000', marker = "o", linewidth=2, linestyle='dashdot')
+
+            ax[0,0].set_xlabel("Design", fontsize=25)
+            ax[0,0].set_ylabel("EIG estimate", fontsize=25)
+            ax[0,0].legend(loc = 'best', fontsize = 16)
+            ax[1,0].set_xlabel("Design", fontsize=25)
+            ax[1,0].set_ylabel("EIG estimate", fontsize=25)
+            ax[1,0].legend(loc = 'best', fontsize = 16)
+
+            ax[1,1].plot(True_eig[0].numpy(), markersize=8, color='k', label = 'True EIG', marker = "o", linewidth=4)
+            ax[1,1].plot(aresult_0001, markersize=8, color=color_ace, label = 'REIG_ACE_0.001', marker = "x", linewidth=2, linestyle='dashdot')
+            ax[1,1].plot(aresult_001, markersize=8, color=color_ace, label = 'REIG_ACE_0.01', marker = "x", linewidth=2, linestyle='dashed')
+            ax[1,1].plot(aresult_01, markersize=8, color=color_ace, label = 'REIG_ACE_0.1', marker = "x", linewidth=2, linestyle = 'dotted')
+            ax[0,1].plot(True_eig[0].numpy(), markersize=8, color='k', label = 'True EIG', marker = "o", linewidth=4)
+            ax[0,1].plot(min_result_0001, markersize=8, color=color_vnmc, label = 'REIG_VNMC_0.001', marker = "o", linewidth=2, linestyle='dashdot')
+            ax[0,1].plot(min_result_001, markersize=8, color = color_vnmc, label = 'REIG_VNMC_0.01', marker = "o", linewidth=2, linestyle='dashed')
+            ax[0,1].plot(min_result_01, markersize=8, color = color_vnmc, label = 'REIG_VNMC_0.1', marker = "o", linewidth=2, linestyle='dotted')
+            ax[0,1].set_xlabel("Design", fontsize=25)
+            ax[0,1].set_ylabel("EIG estimate", fontsize=25)
+            ax[0,1].legend(loc = 'best', fontsize = 16)
+            ax[1,1].set_xlabel("Design", fontsize=25)
+            ax[1,1].set_ylabel("EIG estimate", fontsize=25)
+            ax[1,1].legend(loc = 'best', fontsize = 16)
+            # ax[1,1].set_ylim([3, 6])
+            # ax[0,1].set_ylim([3, 9])
+            # ax[0,0].set_ylim([3, 9])
+            # ax[1,0].set_ylim([3, 6])
+            plt.show()
+            pdist = torch.nn.PairwiseDistance(p=1)
+        #     # return result_0001
+>>>>>>> d61f6a0b0264a921b023db5e921cdf811fbc997a
             import pdb
             pdb.set_trace()
 
@@ -1330,8 +1619,118 @@ def _ace_eig_loss(model, guide, observation_labels, target_labels):
 
     return loss_fn
 
-
 def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
+    """VNMC loss: to evaluate directly use `vnmc_eig` setting `num_steps=0`."""
+
+    def loss_fn(design, num_particles, evaluation=False, **kwargs):
+        
+        N1, N2, M1, M2 = num_particles
+        expanded_design = lexpand(design, N1, N2)
+        # import pdb
+        # pdb.set_trace()
+        # Sample from p(y, theta | d)
+        trace = poutine.trace(model).get_trace(expanded_design)
+        # y_dict_unexp = {l: trace.nodes[l]["value"] for l in observation_labels}
+        y_dict = {l: lexpand(trace.nodes[l]["value"], M1, M2) for l in observation_labels}
+
+        # Sample M times from q(theta | y, d) for each y
+        reexpanded_design = lexpand(expanded_design, M1, M2)
+        conditional_guide = pyro.condition(guide, data=y_dict)
+        guide_trace = poutine.trace(conditional_guide).get_trace(
+            y_dict, reexpanded_design, observation_labels, target_labels)
+        
+        # import pdb
+        # pdb.set_trace()
+        ### 
+        # guide_trace = poutine.trace(guide).get_trace(
+        #     y_dict_unexp, reexpanded_design, observation_labels, target_labels)
+        try:
+            theta_y_dict = {l: guide_trace.nodes[l]["value"] for l in target_labels}
+        except:
+            import pdb
+            pdb.set_trace()
+            print("here")
+        theta_y_dict.update(y_dict)
+        guide_trace.compute_log_prob()
+
+        # Re-run that through the model to compute the joint
+        modelp = pyro.condition(model, data=theta_y_dict)
+        model_trace = poutine.trace(modelp).get_trace(reexpanded_design)
+        model_trace.compute_log_prob()
+
+        # posterior, prior, likelihood
+        terms = -sum(guide_trace.nodes[l]["log_prob"] for l in target_labels)
+        terms += sum(model_trace.nodes[l]["log_prob"] for l in target_labels)
+        terms += sum(model_trace.nodes[l]["log_prob"] for l in observation_labels)
+        # likelihood_int = sum(model_trace.nodes[l]["log_prob"] for l in observation_labels)
+        # terms += torch.squeeze(torch.squeeze(likelihood_int,0),0)
+        terms = -terms.logsumexp((0,1)) + math.log(M1*M2)
+
+        # At eval time, add p(y | theta, d) terms
+        if evaluation:
+            import pdb
+            pdb.set_trace()
+            trace.compute_log_prob()
+            import pdb
+            pdb.set_trace()
+            likelihood = sum(trace.nodes[l]["log_prob"] for l in observation_labels)
+
+            terms += likelihood
+
+            terms1 = terms.detach()
+            nonnan1 = (~torch.isnan(terms1)).sum(0).type_as(terms1)
+            mean_y = torch.squeeze(terms1.sum(0)/nonnan1)
+
+            result_01 =[]
+            result_01_whole = []
+            for i in range(len(mean_y[0])):
+                opt_result = lambda_cal_scipy(mean_y[:,i], 0.1)
+                result_01_whole.append(opt_result)
+                result_01.append(-opt_result.fun)
+
+            result_001 = []
+            result_001_whole = []
+            for i in range(len(mean_y[0])):
+                opt_result = lambda_cal_scipy(mean_y[:,i], 0.01)
+                result_001_whole.append(opt_result)
+                result_001.append(-opt_result.fun)
+
+            result_0001 =[]
+            result_0001_whole = []
+            for i in range(len(mean_y[0])):
+                opt_result = lambda_cal_scipy(mean_y[:,i], 0.001)
+                result_0001_whole.append(opt_result)
+                result_0001.append(-opt_result.fun)
+
+            result_00001 =[]
+            result_00001_whole = []
+            for i in range(len(mean_y[0])):
+                opt_result = lambda_cal_scipy(mean_y[:,i], 0.0001)
+                result_00001_whole.append(opt_result)
+                result_00001.append(-opt_result.fun)
+
+            original_result = _safe_mean_terms_2d(terms)[1].detach()
+            true_result = torch.tensor([[1.7640, 4.0205, 4.3078, 4.4455, 4.5153, 4.5402, 4.5267, 4.4715, 4.3578, 4.1317, 3.4544]])
+
+            import pdb
+            pdb.set_trace()
+
+            plt.plot(original_result[0], label = 'vnmc_eig')
+            plt.plot(true_result[0], 'r', label = 'true_result')
+            plt.plot(result_01, 'k', label = 'robust 0.1')
+            plt.plot(result_001, 'g', label = 'robust 0.01')
+            plt.plot(result_0001, 'b', label = 'robust 0.001')
+            plt.plot(result_00001, 'c', label = 'robust 0.0001')
+
+            plt.legend(loc = 'upper right')
+            plt.show()
+
+
+        return _safe_mean_terms_2d(terms)
+
+    return loss_fn
+
+def _vnmc_eig_loss_old(model, guide, observation_labels, target_labels):
     """VNMC loss: to evaluate directly use `vnmc_eig` setting `num_steps=0`."""
 
     def loss_fn(design, num_particles, evaluation=False, **kwargs):
@@ -1354,15 +1753,20 @@ def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
         #     y_dict_unexp, reexpanded_design, observation_labels, target_labels)
         theta_y_dict = {l: guide_trace.nodes[l]["value"] for l in target_labels}
         theta_y_dict.update(y_dict)
+        # import pdb
+        # pdb.set_trace()
         guide_trace.compute_log_prob()
 
         # Re-run that through the model to compute the joint
         modelp = pyro.condition(model, data=theta_y_dict)
         model_trace = poutine.trace(modelp).get_trace(reexpanded_design)
+        # import pdb
+        # pdb.set_trace()
         model_trace.compute_log_prob()
-
         # posterior, prior, likelihood
-        terms = -sum(guide_trace.nodes[l]["log_prob"] for l in target_labels)
+        intmed = -sum(guide_trace.nodes[l]["log_prob"] for l in target_labels)
+        intmed = torch.sum(intmed,-1)
+        terms = - intmed
         terms += sum(model_trace.nodes[l]["log_prob"] for l in target_labels)
         terms += sum(model_trace.nodes[l]["log_prob"] for l in observation_labels)
         # likelihood_int = sum(model_trace.nodes[l]["log_prob"] for l in observation_labels)
@@ -1371,6 +1775,8 @@ def _vnmc_eig_loss(model, guide, observation_labels, target_labels):
 
         # At eval time, add p(y | theta, d) terms
         if evaluation:
+            import pdb
+            pdb.set_trace()
             trace.compute_log_prob()
             terms += sum(trace.nodes[l]["log_prob"] for l in observation_labels)
             
@@ -1694,3 +2100,19 @@ class EwmaLog(object):
         self.ewma = ewma.detach()
         self.s = s.detach()
         return _ewma_log_fn(inputs, ewma)
+
+def normal_pdf(x, mean, sigma):
+    return 1./sigma/np.sqrt(2*np.pi)
+
+def log_normal_pdf(x, mean, sigma):
+    return - np.log(x) -np.log(sigma) - np.log(np.sqrt(2*np.pi)) - (np.log(x) - mean)**2/(2*sigma*sigma)
+
+def log_normal_pdf_(x):
+    mean = np.array([1,0.1,20])
+    sigma = np.array([0.2236,0.2236,0.2236])
+    intmed = 0
+    import pdb
+    pdb.set_trace()
+    for i in range(len(mean)):
+        intmed += - np.log(x[i]) -np.log(sigma[i]) - np.log(np.sqrt(2*np.pi)) - (np.log(x[i]) - mean[i])**2/(2*sigma[i]*sigma[i])
+    return intmed

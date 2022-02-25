@@ -22,13 +22,13 @@ from pyro.contrib.oed.util import (
 )
 from pyro.contrib.glmm import (
     group_assignment_matrix, normal_inverse_gamma_linear_model, known_covariance_linear_model,
-    logistic_regression_model, sigmoid_location_model, logistic_extrapolation
+    logistic_regression_model, sigmoid_location_model, logistic_extrapolation, known_covariance_linear_model_pk
 )
 from pyro.contrib.glmm.guides import (
     LinearModelPosteriorGuide, NormalInverseGammaPosteriorGuide, SigmoidPosteriorGuide, LogisticPosteriorGuide,
     LogisticMarginalGuide, LogisticLikelihoodGuide, SigmoidMarginalGuide, SigmoidLikelihoodGuide,
     NormalMarginalGuide, NormalLikelihoodGuide, SigmoidLocationPosteriorGuide, LinearModelLaplaceGuide,
-    LogisticExtrapolationLikelihoodGuide, LogisticExtrapolationPosteriorGuide
+    LogisticExtrapolationLikelihoodGuide, LogisticExtrapolationPosteriorGuide, LinearModelPosteriorGuide_pk, LinearModelPosteriorGuide_pk_1d
 )
 from pyro.contrib.glmm.critics import (
     LinearModelAmortizedClassifier, LinearModelClassifier, SigmoidLocationClassifier,
@@ -95,6 +95,10 @@ short_line_20d_1p = torch.linspace(-1., 1., 20).unsqueeze(-1).unsqueeze(-1)
 
 # Extrapolation designs
 extrap_design = torch.stack([-1.*torch.ones(20), torch.linspace(-5., 5., 20)], dim=-1).unsqueeze(-2)
+
+
+# Pharamacokinetic designs
+pk_design = torch.linspace(1, 24, 24).unsqueeze(-1)
 
 ########################################################################################
 # Aux
@@ -210,6 +214,85 @@ CASES = [
     #     ["nigam", "ground_truth", "re"]
     # ),
     #############################################################################################################
+    # Linear model, Pharamacokinetic testing
+    #############################################################################################################
+    Case(
+        "Pharamacokinetic model",
+        (known_covariance_linear_model_pk,     {"coef_means": torch.tensor([np.log(1), np.log(0.1), np.log(20)]).float(),
+                                         "coef_sds": torch.tensor([0.2236, 0.2236, 0.2236]),
+                                         "observation_sd_add": torch.tensor(np.sqrt(0.1)), 
+                                         "observation_sd_mult": torch.tensor(0.1), 
+                                         }),
+        pk_design,
+        "y",
+        "w",
+        [   
+            # (nmc, {"N1": 1, "N2" : 50000, "M": 1000}),    
+            # (nmc, {"N1": 10, "N2" : 1000, "M": 1000}),     
+            # (ace,
+            #  {"num_samples": [1, 10, 1, 2], "num_steps": 1400, "final_num_samples": [10, 100, 1, 1000],
+            #   "guide": (LinearModelPosteriorGuide, {"regressor_init": 3.,
+            #                                         "scale_tril_init": torch.tensor([[0.2236, 0., 0.], [0., 0.2236, 0.], [0., 0., 0.2236] ])}),
+            #   "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),    
+            # (ace,
+            #  {"num_samples": [1, 10, 1, 2], "num_steps": 1400, "final_num_samples": [10, 100, 1, 1000],
+            #   "guide": (LinearModelPosteriorGuide_pk, {"regressor_init": 3.,
+            #                                         "scale_tril_init": 0.05
+            #                                         ,"use_softplus":False}),
+            #   "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),    
+            # (vnmc,
+            #  {"num_samples": [1, 10, 1, 2], "num_steps": 1400, "final_num_samples": [20, 100, 1, 30],
+            #   "guide": (LinearModelPosteriorGuide_pk, {"regressor_init": 0.01,
+            #                                         "scale_tril_init": torch.tensor([[0.2236, 0., 0.], [0., 0.2236, 0.], [0., 0., 0.2236] ])
+            #                                         ,"use_softplus":False}),
+            #   "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),
+            # (vnmc,
+            #  {"num_samples": [1, 10, 1, 2], "num_steps": 1400, "final_num_samples": [10, 100, 1, 1000],
+            #   "guide": (LinearModelPosteriorGuide_pk_1d, {"regressor_init": 0.1,
+            #                                         "scale_tril_init": 0.2236
+            #                                         ,"use_softplus":False}),
+            #   "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),    
+            (vnmc,
+             {"num_samples": [1, 10, 1, 2], "num_steps": 500, "final_num_samples": [20, 100, 1, 30],
+              "guide": (LinearModelPosteriorGuide_pk, {"regressor_init": 0.01,
+                                                    "scale_tril_init": torch.tensor([[0.2236, 0., 0.], [0., 0.2236, 0.], [0., 0., 0.2236] ])
+                                                    ,"use_softplus":False}),
+              "optim": (optim.Adam, {"optim_args": {"lr": 0.005}})}),
+            # (vnmc,
+            #  {"num_samples": [1, 10, 1, 2], "num_steps": 1400, "final_num_samples": [20, 100, 1, 30],
+            #   "guide": (LinearModelPosteriorGuide, {"regressor_init": 0.1,
+            #                                         "scale_tril_init": torch.tensor([[0.2236, 0., 0.], [0., 0.2236, 0.], [0., 0., 0.2236] ])
+            #                                         ,"use_softplus":False}),
+            #   "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),
+            # (vnmc,
+            #  {"num_samples": [1, 10, 1, 2], "num_steps": 1400, "final_num_samples": [20, 100, 1, 30],
+            #   "guide": (LinearModelPosteriorGuide, {"regressor_init": -3.,
+            #                                         "scale_tril_init": torch.tensor([[10., 0.], [0., 1/.55]])}),
+            #   "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),
+            
+            # (lfire,
+            #  {"num_theta_samples": 6, "num_y_samples": 1, "num_steps": 1200, "final_num_samples": 100,
+            #   "classifier": (LinearModelClassifier, {"scale_tril_init": 1/3., "ntheta": 6}),
+            #   "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),
+            
+            # (laplace,
+            #  {"num_steps": 1000,
+            #   "optim": (optim.Adam, {"optim_args": {"lr": 0.05}}),
+            #   "loss": TraceEnum_ELBO(max_plate_nesting=2).differentiable_loss,
+            #   "guide": (LinearModelLaplaceGuide, {}),
+            #   "final_num_samples": 6}),
+            
+            # (dv,
+            #  {"num_samples": 100, "num_steps": 1200, "final_num_samples": 500,
+            #   "T": (LinearModelAmortizedClassifier, {"regressor_init": -3.,
+            #                                          "i_scale_tril_init": torch.tensor([[.1, 0.], [0., .55]])}),
+            #   "optim": (optim.Adam, {"optim_args": {"lr": 0.01}})}),
+            # (truth_lm, {})
+        ],
+        ["pk"]
+    ),
+
+    #############################################################################################################
     # Linear model, with AB testing
     #############################################################################################################
     Case(
@@ -222,11 +305,19 @@ CASES = [
         "w",
         [   
             # (nmc, {"N1": 130, "N2" : 100, "M": 130}),     
+<<<<<<< HEAD:examples/contrib/oed/reig_estimation_benchmarking.py
             (ace,
              {"num_samples": [1, 10, 1, 2], "num_steps": 1400, "final_num_samples": [10, 100, 1, 1000],
               "guide": (LinearModelPosteriorGuide, {"regressor_init": -3.,
                                                     "scale_tril_init": torch.tensor([[10., 0.], [0., 1/.55]])}),
               "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),    
+=======
+            # (ace,
+            #  {"num_samples": [1, 21, 1, 2], "num_steps": 1400, "final_num_samples": [10, 100, 1, 1000],
+            #   "guide": (LinearModelPosteriorGuide, {"regressor_init": -3.,
+            #                                         "scale_tril_init": torch.tensor([[10., 0.], [0., 1/.55]])}),
+            #   "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),    
+>>>>>>> d61f6a0b0264a921b023db5e921cdf811fbc997a:examples/contrib/oed/a_eig_estimation_benchmarking.py
             (vnmc,
              {"num_samples": [1, 10, 1, 2], "num_steps": 1400, "final_num_samples": [20, 100, 1, 30],
               "guide": (LinearModelPosteriorGuide, {"regressor_init": -3.,
@@ -302,12 +393,12 @@ CASES = [
             #                                             "scale_tril_init": 20.,
             #                                             "multiplier": torch.tensor([1.])}),
             #   "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),
-            # (vnmc,
-            #  {"num_samples": [1, 10, 1, 1], "num_steps": 200, "final_num_samples": [1, 100, 1, 50],
-            #   "guide": (SigmoidLocationPosteriorGuide, {"prior_mean": torch.tensor([-20.]),
-            #                                             "scale_tril_init": 20.,
-            #                                             "multiplier": torch.tensor([1.])}),
-            #   "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),
+            (vnmc,
+             {"num_samples": [1, 10, 1, 1], "num_steps": 200, "final_num_samples": [1, 100, 1, 50],
+              "guide": (SigmoidLocationPosteriorGuide, {"prior_mean": torch.tensor([-20.]),
+                                                        "scale_tril_init": 20.,
+                                                        "multiplier": torch.tensor([1.])}),
+              "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),
             (ace,
              {"num_samples": [1, 10, 1, 1], "num_steps": 400, "final_num_samples": [10, 100, 1, 1000],
               "guide": (SigmoidLocationPosteriorGuide, {"prior_mean": torch.tensor([-20.]),
@@ -400,7 +491,7 @@ CASES = [
             #                                         "scale_tril_init": torch.tensor([[10., 0.], [0., 2.]])}),
             #   "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),
             (ace,
-             {"num_samples": [1,10, 1,2], "num_steps": 800, "final_num_samples": [1,500, 1,500],
+             {"num_samples": [1,10, 1,2], "num_steps": 800, "final_num_samples": [10,100, 1,1000],
               "guide": (LinearModelPosteriorGuide, {"regressor_init": -3.,
                                                     "scale_tril_init": torch.tensor([[10., 0.], [0., 2.]])}),
               "optim": (optim.Adam, {"optim_args": {"lr": 0.05}})}),
@@ -537,13 +628,33 @@ def main(case_tags, estimator_tags, num_runs, num_parallel, experiment_name, see
                             param_func, param_params = value
                             # Communicate some size attributes to the guide
                             if "guide" in key or "classifier" in key or key == "T":
-                                param_params.update({"d": expanded_design.shape[:-2],
-                                                     "w_sizes": model.w_sizes,
-                                                     "y_sizes": {model.observation_label: expanded_design.shape[-2]}})
+                                # import pdb
+                                # pdb.set_trace()
+                                if case[-1] == ['pk']:
+                                    param_params.update({"d": expanded_design.shape[:-1],
+                                                         "w_sizes": model.w_sizes,
+                                                         "y_sizes": {model.observation_label: expanded_design.shape[-1]}})
+                                else:
+                                    param_params.update({"d": expanded_design.shape[:-2],
+                                                         "w_sizes": model.w_sizes,
+                                                         "y_sizes": {model.observation_label: expanded_design.shape[-2]}})
                             results["estimator_params"][key] = param_params
                             kwargs[key] = param_func(**param_params)
                         else:
                             results["estimator_params"][key] = value
+                    
+                    # for key, value in list(kwargs.items()):
+                    #     if isinstance(value, tuple):
+                    #         param_func, param_params = value
+                    #         # Communicate some size attributes to the guide
+                    #         if "guide" in key or "classifier" in key or key == "T":
+                    #             param_params.update({"d": expanded_design.shape[:-2],
+                    #                                  "w_sizes": model.w_sizes,
+                    #                                  "y_sizes": {model.observation_label: expanded_design.shape[-2]}})
+                    #         results["estimator_params"][key] = param_params
+                    #         kwargs[key] = param_func(**param_params)
+                    #     else:
+                    #         results["estimator_params"][key] = value
                     # import pdb
                     # pdb.set_trace()
                     t = time.time()

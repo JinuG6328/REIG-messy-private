@@ -9,41 +9,20 @@ from torch.distributions import constraints
 
 import pyro
 import pyro.distributions as dist
-from pyro.contrib.util import rmv, rvv, iter_plates_to_shape
+from pyro.contrib.util import rmv, rvv, iter_plates_to_shape, rexpand
 
 import math
 
+import matplotlib.pyplot as plt
 # TODO read from torch float spec
 epsilon = torch.tensor(2**-24)
+
 
 
 def known_covariance_linear_model(coef_means, coef_sds, observation_sd,
                                   coef_labels="w", observation_label="y"):
     # import pdb
     # pdb.set_trace()
-    if not isinstance(coef_means, list):
-        coef_means = [coef_means]
-    if not isinstance(coef_sds, list):
-        coef_sds = [coef_sds]
-    if not isinstance(coef_labels, list):
-        coef_labels = [coef_labels]
-
-    model = partial(bayesian_linear_model,
-                    w_means=OrderedDict([(label, mean) for label, mean in zip(coef_labels, coef_means)]),
-                    w_sqrtlambdas=OrderedDict([
-                        (label, 1./(observation_sd*sd)) for label, sd in zip(coef_labels, coef_sds)]),
-                    obs_sd=observation_sd,
-                    response_label=observation_label)
-    # For computing the true EIG
-    model.obs_sd = observation_sd
-    model.w_sds = OrderedDict([(label, sd) for label, sd in zip(coef_labels, coef_sds)])
-    model.w_sizes = OrderedDict([(label, sd.shape[-1]) for label, sd in zip(coef_labels, coef_sds)])
-    model.observation_label = observation_label
-    model.coef_labels = coef_labels
-    return model
-
-def known_covariance_linear_model_orig(coef_means, coef_sds, observation_sd,
-                                  coef_labels="w", observation_label="y"):
     if not isinstance(coef_means, list):
         coef_means = [coef_means]
     if not isinstance(coef_sds, list):
@@ -184,9 +163,14 @@ def sigmoid_location_model(loc_mean, loc_sd, multiplier, observation_sd, loc_lab
             loc_shape = batch_shape_ + (design.shape[-1],)
             loc = pyro.sample(loc_label, dist.Normal(loc_mean_.expand(loc_shape),
                                                      loc_sd.expand(loc_shape)).to_event(1))
+<<<<<<< HEAD
             
             # import pdb
             # pdb.set_trace()
+=======
+            import pdb
+            pdb.set_trace()            
+>>>>>>> d61f6a0b0264a921b023db5e921cdf811fbc997a
             mean = rvv(design, multiplier) - loc
 
             if nonuniform_noise:
@@ -202,7 +186,6 @@ def sigmoid_location_model(loc_mean, loc_sd, multiplier, observation_sd, loc_lab
     model.observation_label = observation_label
     return model
 # kl(p,q) = log s_2/s_1  + (s_1^2 + (mu1-mu2)^2) / (2 s_2^2)  - 1 / 2 = eps
-
 
 def sigmoid_model_gamma(coef1_mean, coef1_sd, coef2_mean, coef2_sd, observation_sd,
                         sigmoid_alpha, sigmoid_beta, sigmoid_design,
@@ -407,6 +390,7 @@ def bayesian_linear_model(design, w_means={}, w_sqrtlambdas={}, re_group_sizes={
         w = broadcast_cat(w)
         # import pdb
         # pdb.set_trace()
+<<<<<<< HEAD
         eps = 0.1
         # import pdb
         # pdb.set_trace()
@@ -419,6 +403,12 @@ def bayesian_linear_model(design, w_means={}, w_sqrtlambdas={}, re_group_sizes={
 #         4.1133, 3.4396])
 
         
+=======
+        # eps = 0.1
+        # # import pdb
+        # # pdb.set_trace()
+        # w[...,0] += math.sqrt(eps*2)*10#math.sqrt(10*10 + 1.82*1.82)
+>>>>>>> d61f6a0b0264a921b023db5e921cdf811fbc997a
         # kl(p,q) = log s_2/s_1  + (s_1^2 + (mu1-mu2)^2) / (2 s_2^2)  - 1 / 2 = eps
         # import pdb
         # pdb.set_trace()
@@ -450,6 +440,130 @@ def bayesian_linear_model(design, w_means={}, w_sqrtlambdas={}, re_group_sizes={
         else:
             raise ValueError("Unknown response distribution: '{}'".format(response))
 
+def known_covariance_linear_model_pk(coef_means, coef_sds, observation_sd_add, observation_sd_mult, 
+                                  coef_labels="w", observation_label="y"):
+    if not isinstance(coef_means, list):
+        coef_means = [coef_means]
+    if not isinstance(coef_sds, list):
+        coef_sds = [coef_sds]
+    if not isinstance(coef_labels, list):
+        coef_labels = [coef_labels]
+
+    model = partial(bayesian_linear_model_pk,
+                    w_means=OrderedDict([(label, mean) for label, mean in zip(coef_labels, coef_means)]),
+                    w_sqrtlambdas=OrderedDict([
+                        (label, 1./sd) for label, sd in zip(coef_labels, coef_sds)]),
+                    obs_sd_add=observation_sd_add, obs_sd_mult= observation_sd_mult,
+                    response_label=observation_label)
+    # For computing the true EIG
+    # model.obs_sd = observation_sd_add
+    model.w_sds = OrderedDict([(label, sd) for label, sd in zip(coef_labels, coef_sds)])
+    model.w_sizes = OrderedDict([(label, sd.shape[-1]) for label, sd in zip(coef_labels, coef_sds)])
+    model.observation_label = observation_label
+    model.coef_labels = coef_labels
+    return model
+
+# def multi_defined(a,b):
+    
+
+def bayesian_linear_model_pk(design, w_means={}, w_sqrtlambdas={}, re_group_sizes={},
+                          re_alphas={}, re_betas={}, obs_sd_add=None, obs_sd_mult=None,
+                          alpha_0=None, beta_0=None, response="normal",
+                          response_label="y", k=None, prior_dup = False):
+    """
+    A pyro model for Bayesian linear regression.
+
+    If :param:`response` is `"normal"` this corresponds to a linear regression
+    model
+
+        :math:`Y = Xw + \\epsilon`
+
+    with `\\epsilon`` i.i.d. zero-mean Gaussian. The observation standard deviation
+    (:param:`obs_sd`) may be known or unknown. If unknown, it is assumed to follow an
+    inverse Gamma distribution with parameters :param:`alpha_0` and :param:`beta_0`.
+
+    If the response type is `"bernoulli"` we instead have :math:`Y \\sim Bernoulli(p)`
+    with
+
+        :math:`logit(p) = Xw`
+
+    Given parameter groups in :param:`w_means` and :param:`w_sqrtlambda`, the fixed effects
+    regression coefficient is taken to be Gaussian with mean `w_mean` and standard deviation
+    given by
+
+        :math:`\\sigma / \\sqrt{\\lambda}`
+
+    corresponding to the normal inverse Gamma family.
+
+    The random effects coefficient is constructed as follows. For each random effect
+    group, standard deviations for that group are sampled from a normal inverse Gamma
+    distribution. For each group, a random effect coefficient is then sampled from a zero
+    mean Gaussian with those standard deviations.
+
+    :param torch.Tensor design: a tensor with last two dimensions `n` and `p`
+            corresponding to observations and features respectively.
+    :param OrderedDict w_means: map from variable names to tensors of fixed effect means.
+    :param OrderedDict w_sqrtlambdas: map from variable names to tensors of square root
+        :math:`\\lambda` values for fixed effects.
+    :param OrderedDict re_group_sizes: map from variable names to int representing the
+        group size
+    :param OrderedDict re_alphas: map from variable names to `torch.Tensor`, the tensor
+        consists of Gamma dist :math:`\\alpha` values
+    :param OrderedDict re_betas: map from variable names to `torch.Tensor`, the tensor
+        consists of Gamma dist :math:`\\beta` values
+    :param torch.Tensor obs_sd: the observation standard deviation (if assumed known).
+        This is still relevant in the case of Bernoulli observations when coefficeints
+        are sampled using `w_sqrtlambdas`.
+    :param torch.Tensor alpha_0: Gamma :math:`\\alpha` parameter for unknown observation
+        covariance.
+    :param torch.Tensor beta_0: Gamma :math:`\\beta` parameter for unknown observation
+        covariance.
+    :param str response: Emission distribution. May be `"normal"` or `"bernoulli"`.
+    :param str response_label: Variable label for response.
+    :param torch.Tensor k: Only used for a sigmoid response. The slope of the sigmoid
+        transformation.
+    """
+    # design is size batch x n x p
+    # tau is size batch
+    batch_shape = design.shape[:-1]
+    D = 400.
+    obs_sd = torch.tensor([1]).float()
+    with ExitStack() as stack:
+        batch_shape_ = batch_shape[1:]
+
+        for plate in iter_plates_to_shape(batch_shape_):
+            stack.enter_context(plate)
+
+        obs_sd = obs_sd.expand(batch_shape_ + (1,))
+
+        # Build the regression coefficient
+        w = []
+        # Allow different names for different coefficient groups
+        # Process fixed effects
+        for name, w_sqrtlambda in w_sqrtlambdas.items():
+            w_mean = w_means[name]
+            # Place a normal prior on the regression coefficient
+            w_prior = dist.LogNormal_(w_mean, obs_sd / w_sqrtlambda).to_event(1)
+            w.append(pyro.sample(name, w_prior))
+
+        w = broadcast_cat(w)
+
+        new_size = torch.ones(len(w.shape))
+        new_size[0] = batch_shape[0]
+        new_size = tuple(new_size.int().tolist())
+        w = w.repeat(new_size)
+        w = w.reshape(batch_shape + w.shape[-1:])
+
+        ka, ke, V = w[...,0], w[...,1], w[...,2]
+        design_ = design.squeeze(-1)
+        ysi = (D / V) * (ka / (ka - ke)) * (torch.exp(-ke*design_) - torch.exp(-ka*design_))
+        ysi = ysi.unsqueeze(-1)
+        obs_sd = torch.sqrt(ysi.detach()**2*obs_sd_mult**2 + obs_sd_add**2)
+
+        # Run the regressor forward conditioned on inputs
+        # y is an n-vector: hence use .to_event(1)
+
+        return pyro.sample(response_label, dist.Normal(ysi, obs_sd).to_event(1))
 
 # TODO replace this guide with one allowing correlation between
 # regression coefficients (necessary!)
