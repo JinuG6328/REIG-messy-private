@@ -212,7 +212,7 @@ if __name__ == "__main__":
         # import pdb
         # pdb.set_trace()
         d.to(device)
-        bed_sgd.train_psi(d)
+        bed_sgd.train_psi(i)
         eig_list.append(bed_sgd.mutual[-1])
         # import pdb
         # pdb.set_trace()
