@@ -18,7 +18,11 @@ from pyro.contrib.util import iter_plates_to_shape, rexpand, rmv
 
 from pyro.util import is_bad
 import numpy as np
+<<<<<<< HEAD
 # import matplotlib.pyplot as plt
+=======
+#import matplotlib.pyplot as plt
+>>>>>>> 57b9e0a8a895978d963d1c505023dec73a8a9978
 
 output_dir = "./run_outputs/gradinfo/"
 
