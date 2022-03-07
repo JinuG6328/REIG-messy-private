@@ -487,6 +487,7 @@ class GradientBasedBED(BED):
 
         if LB_type == 'NWJ':
             self.loss_function = lower_bounds.minef_loss
+            self.loss_function_r = lower_bounds.rminef_loss
             self.grad_function = lower_bounds.minef_gradients
         else:
             raise NotImplementedError
@@ -533,7 +534,7 @@ class GradientBasedBED(BED):
         # simulate data in full
         y_full, ygrads_full = self.simulator(d, self.prior, self.device)
         y_full = torch.tensor(y_full, device = self.device)
-        reig =  lower_bounds.rminef_loss(self.prior[:,d], y_full, self.model, self.device, y_size, eps)
+        reig =  lower_bounds.rminef_loss(self.prior, y_full, self.model, self.device, y_size, eps)
         return reig
 
     def evaluate_1(self,d, y_size, eps):
@@ -612,6 +613,95 @@ class GradientBasedBED(BED):
 
                 # Perform opt steps for NN
                 self.optimizer.step()  # NN params
+                self.optimizer_design.step()
+                
+                # save a few things to lists
+                self.mutual[entry] = -loss.clone().detach()
+                entry += 1
+
+            # Perform opt steps for Design
+            self.optimizer_design.zero_grad()
+            d.grad = self.grad_function(
+                self.prior, y_full, ygrads_full, self.model, self.device)
+            self.optimizer_design.step()  # Designs
+
+            # LR scheduler step for psi and designs
+            self.scheduler.step()
+            self.scheduler_design.step()
+
+            # Clamp design if beyond boundaries
+            with torch.no_grad():
+                d.clamp_(self.design_bounds[0], self.design_bounds[1])
+
+            # Save designs to list
+            self.designs[epoch + 1] = d.clone().detach()
+            self.grads[epoch] = d.grad.clone().detach()
+
+        # Move containers to CPU and convert to Numpy Arrays
+        self.mutual = self.mutual.cpu().data.numpy()
+        self.designs = self.designs.cpu().data.numpy()
+        self.grads = self.grads.cpu().data.numpy()
+
+    def train_r(self, d):
+        """
+        Uses SGD to train a neural network to find the optimal design. The loss
+        function is a parametrised lower bound and depends on both the network
+        parameters and the designs..
+
+        Parameters
+        ----------
+        d: torch.tensor
+        BO_max_num: int
+            The maximum number of BO evaluations after the initialisation.
+            (default is 20)
+        verbosity: boolean
+            Turn off/on output to the command line.
+            (default is False)
+        """
+        
+        # put design onto the device
+        d.to(self.device)
+
+        # prepare Tensor containers to save data of designs
+        self.designs = torch.empty(
+            (self.n_epoch + 1, d.shape[0], 1),
+            dtype=torch.float, device=self.device)
+        self.designs[0] = d.clone().detach()  # save first design to container
+
+        # Prepare Tensor containers to save data of MI + init counter
+        self.grads = torch.empty(
+            (self.n_epoch, d.shape[0], 1),
+            dtype=torch.float, device=self.device)
+        self.mutual = torch.empty(
+            self.n_epoch,
+            dtype=torch.float, device=self.device)
+        entry = 0
+
+        for epoch in tqdm(range(self.n_epoch), leave=False, disable=False):
+
+            # simulate data in full
+            y_full, ygrads_full = self.simulator(d, self.prior, self.device)
+
+            for b in range(int(self.data_size / self.batch_size)):
+
+                # get batch samples
+                xs, ys, ygrads = self._get_batch(
+                    self.prior, y_full, ygrads_full)
+
+                # compute loss
+                rloss, loss = self.loss_function_r(xs, ys, self.model, self.device, 10)
+
+                # Zero grad the NN optimizer
+                self.optimizer.zero_grad()
+
+                # Back-Propagation
+                loss.backward(retain_graph=True)
+
+                # Perform opt steps for NN
+                self.optimizer.step()  # NN params
+
+                self.optimizer_design.zero_grad()
+                rloss.backward(retain_graph=True)            
                 self.optimizer_design.step()
                 
                 # save a few things to lists

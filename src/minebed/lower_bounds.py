@@ -4,6 +4,42 @@ import numpy as np
 import torch
 from scipy.optimize import minimize
 
+
+class REIG(torch.autograd.Function):
+    """
+    We can implement our own custom autograd Functions by subclassing
+    torch.autograd.Function and implementing the forward and backward passes
+    which operate on Tensors.
+    """
+
+    @staticmethod
+    def forward(ctx, input, epsilon, max_bounds = 1e10):
+        """
+        In the forward pass we receive a Tensor containing the input and return
+        a Tensor containing the output. ctx is a context object that can be used
+        to stash information for backward computation. You can cache arbitrary
+        objects for use in the backward pass using the ctx.save_for_backward method.
+        """
+        import pdb
+        pdb.set_trace()
+        intmed = lambda_cal_max_scipy(input, epsilon)
+        ctx.save_for_backward(input, epsilon, intmed.x)
+
+        return intmed.fun
+
+    @staticmethod
+    def backward(ctx, grad_output):
+        """
+        In the backward pass we receive a Tensor containing the gradient of the loss
+        with respect to the output, and we need to compute the gradient of the loss
+        with respect to the input.
+        """
+        import pdb
+        pdb.set_trace()
+        input, epsilon, lambd = ctx.saved_tensors
+        return grad_output #* torch.softmax(d/lambd)
+
+
 # ------ MINE-F LOSS FUNCTION ------ #
 
 def minef_loss(x_sample, y_sample, model, device):
@@ -75,26 +111,13 @@ def rminef_loss(x_sample, y_sample, model, device, y_size, eps=0.1):
     Z = torch.tensor(np.exp(1), device=device, dtype=torch.float)
 
     terms = pred_joint_ey - pred_marg_ey
-    # import pdb
-    # pdb.set_trace()
-    opt_result = lambda_cal_max_scipy(terms.cpu().detach(), eps)
+    opt_result = REIG.apply(terms, eps)
+
     mi_ma = torch.mean(pred_joint) - torch.mean(
         torch.exp(pred_marg) / Z + torch.log(Z) - 1)
-    mi_ma = torch.mean(pred_joint) - torch.mean(
-        torch.exp(pred_marg-1))
-    # import pdb
-    # pdb.set_trace()
-    return opt_result.fun
-    # return -opt_result.fun # for minimization
 
-    # # mi_ma = 
-    # mi_ma = torch.mean(pred_joint) - torch.mean(
-    #     torch.exp(pred_marg) / Z + torch.log(Z) - 1)
-
-    # # we want to maximize the lower bound; PyTorch minimizes
-    # loss = - mi_ma
-
-    # return loss
+    return opt_result, -mi_ma
+   
 
 def lambda_cal_scipy(intmed, epsilon, max_bounds = 1e10):
     intmed = -intmed.numpy()
