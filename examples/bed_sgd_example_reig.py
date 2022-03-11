@@ -47,9 +47,12 @@ def seed_torch(seed=2019):
 
 # ----- SPECIFY CUDA DEVICE ---- #
 
-device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-
+# device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+device = 'cpu'
 # ----- HYPER-PARAMS ---- #
+
+
+torch.autograd.set_detect_anomaly(True)
 
 # seed
 SEED = 12345678
@@ -64,7 +67,7 @@ H = 10
 
 # Sizes
 DATASIZE = 10000
-N_EPOCHS = 20000
+N_EPOCHS = 1
 BATCHSIZE = DATASIZE  # no batches works well
 
 # Optimisation Params: Psi
@@ -126,16 +129,21 @@ scheduler_psi = StepLR(optimizer_psi, step_size=STEP_PSI, gamma=GAMMA_PSI)
 scheduler_design = StepLR(optimizer_design, step_size=STEP_D, gamma=GAMMA_D)
 
 # ----- TRAIN MODEL ------ #
+from torch.utils.tensorboard import SummaryWriter
 
 bed_sgd = bed.GradientBasedBED(
     model=model, optimizer=optimizer_psi, optimizer_design=optimizer_design,
     scheduler=scheduler_psi, scheduler_design=scheduler_design,
     simulator=sim_linear_torch, prior=X, n_epoch=N_EPOCHS,
     batch_size=BATCHSIZE, design_bounds=bounds, device=device, LB_type='NWJ')
-
-print('Start Training:')
-bed_sgd.train_r(d)
-print('Optimal Design:', bed_sgd.designs[-1])
+writer = SummaryWriter(f'logs/net')
+writer.add_graph(bed_sgd.train(d))
+# bed_sgd.train(d)
+# import pdb
+# pdb.set_trace()
+# print('Start Training:')
+# bed_sgd.train_r(d)
+# print('Optimal Design:', bed_sgd.designs[-1])
 
 # ------ SAVING------- #
 filename = './linear_sgd_test'

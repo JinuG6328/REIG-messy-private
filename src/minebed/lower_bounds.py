@@ -136,6 +136,8 @@ def lambda_cal_scipy(intmed, epsilon, max_bounds = 1e10):
     return result 
 
 def lambda_cal_max_scipy(intmed, epsilon, max_bounds = 1e10):
+    import pdb
+    pdb.set_trace()
     intmed = intmed.numpy()
     max_intmed = max(intmed)
     intmed= intmed - max_intmed
@@ -144,7 +146,7 @@ def lambda_cal_max_scipy(intmed, epsilon, max_bounds = 1e10):
     lam = np.array(1.4)
     bnds = ((1e-32,max_bounds),)
     result = minimize(lambda_scipy_curry, lam, method='Nelder-Mead', bounds=bnds)
-    return result 
+    return result
 
 def minef_gradients(x_sample, y_sample, ygrads, model, device):
 
