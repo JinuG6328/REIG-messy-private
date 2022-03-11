@@ -13,19 +13,21 @@ class REIG(torch.autograd.Function):
     """
 
     @staticmethod
-    def forward(ctx, input, epsilon, max_bounds = 1e10):
+    def forward(ctx, input, epsilon=1e-3, max_bounds = 1e10):
         """
         In the forward pass we receive a Tensor containing the input and return
         a Tensor containing the output. ctx is a context object that can be used
         to stash information for backward computation. You can cache arbitrary
         objects for use in the backward pass using the ctx.save_for_backward method.
         """
+        # import pdb
+        # pdb.set_trace()
+        #
+        intmed = lambda_cal_max_scipy(input, epsilon)
+        ctx.save_for_backward(input, torch.Tensor(np.array(epsilon)), torch.Tensor(np.array(intmed.x)))
         import pdb
         pdb.set_trace()
-        intmed = lambda_cal_max_scipy(input, epsilon)
-        ctx.save_for_backward(input, epsilon, intmed.x)
-
-        return intmed.fun
+        return torch.Tensor(np.array(intmed.fun))
 
     @staticmethod
     def backward(ctx, grad_output):
@@ -34,10 +36,11 @@ class REIG(torch.autograd.Function):
         with respect to the output, and we need to compute the gradient of the loss
         with respect to the input.
         """
+
+        input, epsilon, lambd = ctx.saved_tensors
         import pdb
         pdb.set_trace()
-        input, epsilon, lambd = ctx.saved_tensors
-        return grad_output #* torch.softmax(d/lambd)
+        return grad_output*torch.softmax(input/lambd,0), None #* torch.softmax(d/lambd)
 
 
 # ------ MINE-F LOSS FUNCTION ------ #
@@ -102,17 +105,19 @@ def rminef_loss(x_sample, y_sample, model, device, y_size, eps=0.1):
     pred_joint = model(x_sample, y_sample)
     pred_marg = model(x_sample, y_shuffle)
     
-    pred_marg_ = pred_marg.reshape(int(y_size),int(len(x_sample)/y_size),1).detach()
+    pred_marg_ = pred_marg.reshape(int(y_size),int(len(x_sample)/y_size),1)
     pred_marg_ey = torch.mean(torch.exp(pred_marg_-1),0)
-    pred_joint_ = pred_joint.reshape(int(y_size),int(len(x_sample)/y_size),1).detach()
+    pred_joint_ = pred_joint.reshape(int(y_size),int(len(x_sample)/y_size),1)
     pred_joint_ey = torch.mean(pred_joint_,0)
 
     # Compute the MINE-f (or NWJ) lower bound
     Z = torch.tensor(np.exp(1), device=device, dtype=torch.float)
 
     terms = pred_joint_ey - pred_marg_ey
-    opt_result = REIG.apply(terms, eps)
-
+    reig = REIG.apply
+    opt_result = reig(terms, eps)
+    import pdb
+    pdb.set_trace()
     mi_ma = torch.mean(pred_joint) - torch.mean(
         torch.exp(pred_marg) / Z + torch.log(Z) - 1)
 
